@@ -1,0 +1,145 @@
+{
+  "name": "typing-tps",
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "icon": "media/icon.png",
+  "version": "0.1.0",
+  "publisher": "codingnovice1024",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CodingNovice1024/typing-tps"
+  },
+  "homepage": "https://github.com/CodingNovice1024/typing-tps#readme",
+  "bugs": {
+    "url": "https://github.com/CodingNovice1024/typing-tps/issues"
+  },
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "typing speed",
+    "token/s",
+    "tok/s",
+    "tps",
+    "tokens per second",
+    "deepseek",
+    "tokenizer",
+    "cpm",
+    "typing meter",
+    "vscode"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "typingTps.openPanel",
+        "title": "%cmd.openPanel%"
+      },
+      {
+        "command": "typingTps.start",
+        "title": "%cmd.start%"
+      },
+      {
+        "command": "typingTps.stop",
+        "title": "%cmd.stop%"
+      },
+      {
+        "command": "typingTps.reset",
+        "title": "%cmd.reset%"
+      },
+      {
+        "command": "typingTps.export",
+        "title": "%cmd.export%"
+      },
+      {
+        "command": "typingTps.toggleFreeze",
+        "title": "%cmd.toggleFreeze%"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "typingTps.toggleFreeze",
+        "key": "ctrl+alt+shift+t",
+        "mac": "cmd+alt+shift+t",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "%config.title%",
+      "properties": {
+        "typingTps.activeThreshold": {
+          "type": "number",
+          "default": 3.0,
+          "minimum": 0,
+          "maximum": 60,
+          "description": "%cfg.activeThreshold%"
+        },
+        "typingTps.stopOn": {
+          "type": "string",
+          "enum": [
+            "onSave",
+            "manual"
+          ],
+          "default": "onSave",
+          "description": "%cfg.stopOn%"
+        },
+        "typingTps.excludeSaveWindow": {
+          "type": "boolean",
+          "default": true,
+          "description": "%cfg.excludeSaveWindow%"
+        },
+        "typingTps.exportFields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "peakSpeed",
+            "minSpeed",
+            "avgTokenPerSec",
+            "totalDuration",
+            "totalTokens",
+            "activeThresholdHistory"
+          ],
+          "description": "%cfg.exportFields%"
+        },
+        "typingTps.unitStyle": {
+          "type": "string",
+          "enum": [
+            "token",
+            "tok"
+          ],
+          "default": "token",
+          "description": "%cfg.unitStyle%"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build",
+    "build": "node esbuild.config.js && node ./node_modules/typescript/bin/tsc --noEmit",
+    "compile": "node ./node_modules/typescript/bin/tsc --noEmit",
+    "watch": "node esbuild.config.js --watch",
+    "test": "node esbuild.config.js && node tests/run.cjs && node tests/smoke.cjs && node tests/degrade.cjs && node tests/catalog.cjs && node tests/zip.cjs",
+    "package": "node scripts/pack.cjs",
+    "package:local": "node scripts/pack.cjs"
+  },
+  "dependencies": {
+    "@huggingface/tokenizers": "^0.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/vscode": "1.80.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}

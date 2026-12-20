@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.vsix
+.vscode-test/
+tests/.out/
+.vsix-build/
+npm-debug.log*
+.npm-install.log
+*.log
+.DS_Store
+
