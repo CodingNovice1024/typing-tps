@@ -1,4 +1,48 @@
-# 更新日志
+# 更新日志 / Changelog
+
+## 0.2.0
+
+### 中文
+
+交付 `typing-tps-0.2.0.vsix`。
+
+**新增**
+
+- 状态栏平时显示 `⌨ ` 前缀；停止定格为 `⏸ `、手动定格为 `❄ `，三种前缀互斥，不会同时出现。
+- 中英文界面：新增 `typingTps.language`，取值 `auto`（默认）/ `en` / `zh-cn`。`auto` 优先取 VS Code 显示语言（默认跟随系统语言），取不到时回退运行时 locale（`Intl` 默认 locale，或 `LC_ALL` / `LC_MESSAGES` / `LANG` 环境变量）；只有中文使用中文，其他语言或无法判断时使用英文。
+- 界面语言解析放在 `src/locale.ts`，`src/i18n.ts` 提供英文与简体中文两套 message catalog，由 `setLocale` 统一切换；状态栏 hover、面板标题与副标题、设置界面、命令按钮、图例、悬停读数、统计卡与导出 PNG 报告全部随之切换。切换只改文案，不重置会话、不回溯已记录数据、不影响数值格式与 `unitStyle`。
+- 面板设置区新增「界面语言」下拉，共 6 个设置项；语言切换时宿主重建面板 HTML、Webview 重建设置表单并清除旧语言的悬停浮层与提示文字。
+- 清单文案按 VS Code 本地化机制切换：`package.nls.json` 为英文默认，`package.nls.zh-cn.json` 为中文，二者由 VS Code 显示语言决定，不受 `typingTps.language` 控制。
+
+**测试**
+
+- `npm test` 覆盖 175 项逻辑自测、45 项宿主冒烟、8 项失败降级冒烟、4 项文案覆盖率检查、13 项 ZIP 自测；新增语言解析、英文 catalog、前缀互斥与语言设置写入 / 非法值拒绝的断言。
+
+**文档**
+
+- 新增 `README.en.md` 英文使用说明，`README.md` 顶部加语言切换链接；两份顶部的语言切换链接均用 GitHub 绝对 URL，包内 README 的链接同样可达。英文 README 只留在 GitHub 仓库，不随 `.vsix` 分发，中文 `README.md` 仍随包分发。
+- 本文件从 0.2.0 起中英双语，历史条目不改。
+
+### English
+
+Delivers `typing-tps-0.2.0.vsix`.
+
+**Added**
+
+- The status bar normally shows the `⌨ ` prefix; `⏸ ` when stopped and `❄ ` when manually frozen. The three prefixes are mutually exclusive and never appear together.
+- English and Chinese UI: added `typingTps.language` with values `auto` (default) / `en` / `zh-cn`. `auto` prefers the VS Code display language (which follows the system language by default), falling back to the runtime locale (`Intl` default locale, or the `LC_ALL` / `LC_MESSAGES` / `LANG` environment variables) when unavailable; only Chinese uses Chinese, and any other language or an undeterminable one uses English.
+- Language resolution lives in `src/locale.ts`; `src/i18n.ts` provides English and Simplified Chinese message catalogs, switched from a single point via `setLocale`. The status bar tooltip, panel title and subtitle, settings UI, command buttons, legend, hover readouts, stat cards, and exported PNG report all switch with it. Switching changes text only: it does not reset the session, retroactively change recorded data, or affect number formats and `unitStyle`.
+- The panel's settings section gains a "Language" dropdown, bringing the total to 6 settings. On a language switch the host rebuilds the panel HTML, and the Webview rebuilds the settings form and clears the previous language's hover tooltip and message text.
+- Manifest text switches via VS Code's localization mechanism: `package.nls.json` is the English default and `package.nls.zh-cn.json` the Chinese variant, both chosen by the VS Code display language and not controlled by `typingTps.language`.
+
+**Tests**
+
+- `npm test` covers 175 logic self-tests, 45 host smoke tests, 8 failure-degradation smoke tests, 4 catalog coverage checks, and 13 ZIP self-tests; new assertions cover language resolution, the English catalog, prefix exclusivity, and language setting writes / rejection of invalid values.
+
+**Docs**
+
+- Added `README.en.md` (English usage guide) and a language-switch link at the top of `README.md`; both top-of-file language links use absolute GitHub URLs, so the link in the packaged README works too. The English README lives in the GitHub repository only and is not distributed with the `.vsix`, while the Chinese `README.md` still ships with the package.
+- This file is bilingual from 0.2.0 onwards; historical entries are unchanged.
 
 ## 0.1.0
 

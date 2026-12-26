@@ -1,13 +1,16 @@
 import * as vscode from 'vscode';
 import type { ConfigKey, ConfigValue, ConfigView, UnitStyle } from './types';
-import { CFG_KEY, CONFIG_KEYS, CONFIG_SECTION, STOP_ON, UNIT_STYLE, DEFAULT_EXPORT_FIELDS, EXPORT_FIELD_OPTIONS } from './protocol';
+import { CFG_KEY, CONFIG_KEYS, CONFIG_SECTION, LANGUAGE, STOP_ON, UNIT_STYLE, DEFAULT_EXPORT_FIELDS, EXPORT_FIELD_OPTIONS } from './protocol';
+import { resolveLocale } from './locale';
+import type { LanguageSetting } from './types';
 
 export interface Config extends ConfigView {
   stopOn: typeof STOP_ON[keyof typeof STOP_ON];
   unitStyle: UnitStyle;
+  language: LanguageSetting;
 }
 
-/** 读取 5 个设置项；越界钳到边界、非法枚举回默认。改动一律只对之后生效、不回溯。 */
+/** 读取 6 个设置项；越界钳到边界、非法枚举回默认。改动一律只对之后生效、不回溯。 */
 export function readConfig(): Config {
   const c = vscode.workspace.getConfiguration(CONFIG_SECTION);
 
@@ -28,7 +31,19 @@ export function readConfig(): Config {
   const unitRaw = c.get<string>(CFG_KEY.UNIT_STYLE, UNIT_STYLE.TOKEN);
   const unitStyle: UnitStyle = unitRaw === UNIT_STYLE.TOK ? UNIT_STYLE.TOK : UNIT_STYLE.TOKEN;
 
-  return { activeThreshold: threshold, stopOn, excludeSaveWindow, exportFields, unitStyle };
+  const langRaw = c.get<string>(CFG_KEY.LANGUAGE, LANGUAGE.AUTO);
+  const language: LanguageSetting =
+    langRaw === LANGUAGE.EN ? LANGUAGE.EN : langRaw === LANGUAGE.ZH_CN ? LANGUAGE.ZH_CN : LANGUAGE.AUTO;
+
+  return {
+    activeThreshold: threshold,
+    stopOn,
+    excludeSaveWindow,
+    exportFields,
+    unitStyle,
+    language,
+    locale: resolveLocale(language, vscode.env.language),
+  };
 }
 
 /** 转成可发给 Webview 的纯数据 */
@@ -39,6 +54,8 @@ export function configView(c: Config): ConfigView {
     excludeSaveWindow: c.excludeSaveWindow,
     exportFields: c.exportFields.slice(),
     unitStyle: c.unitStyle,
+    language: c.language,
+    locale: c.locale,
   };
 }
 
@@ -65,6 +82,9 @@ export async function writeConfigValue(key: ConfigKey, value: ConfigValue): Prom
       break;
     case CFG_KEY.UNIT_STYLE:
       if (value !== UNIT_STYLE.TOKEN && value !== UNIT_STYLE.TOK) return false;
+      break;
+    case CFG_KEY.LANGUAGE:
+      if (value !== LANGUAGE.AUTO && value !== LANGUAGE.EN && value !== LANGUAGE.ZH_CN) return false;
       break;
     case CFG_KEY.EXPORT_FIELDS: {
       if (!Array.isArray(value)) return false;

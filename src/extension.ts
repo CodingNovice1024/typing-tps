@@ -7,7 +7,7 @@ import { Panel } from './panel';
 import { savePng } from './export';
 import type { WebviewToHost } from './types';
 import { CMD, CFG_KEY, CONFIG_SECTION, MSG, STATE, STOP_ON } from './protocol';
-import { CONFIG_REJECTED, commandButtons, exportReportFailure } from './i18n';
+import { L, commandButtons, exportReportFailure, setLocale } from './i18n';
 
 const SAVE_WINDOW_TIMEOUT_MS = 500;
 const DEBOUNCE_MS = 120;
@@ -29,6 +29,7 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   cfg = readConfig();
+  setLocale(cfg.locale);
   session = new Session(cfg.activeThreshold, Date.now());
   statusBar = new StatusBar();
   panel = new Panel(context.extensionUri, onWebviewMessage);
@@ -264,6 +265,7 @@ function commitOnce(): void {
 function onConfigChange(e: vscode.ConfigurationChangeEvent): void {
   const prevThreshold = cfg.activeThreshold;
   cfg = readConfig();
+  setLocale(cfg.locale);
   if (
     e.affectsConfiguration(`${CONFIG_SECTION}.${CFG_KEY.ACTIVE_THRESHOLD}`) &&
     prevThreshold !== cfg.activeThreshold
@@ -306,7 +308,7 @@ function commandToggleFreeze(): void {
 /* ---------------- Webview 消息与刷新 ---------------- */
 
 /** 设置界面允许触发的命令白名单：直接由按钮清单派生，不重复定义命令 ID */
-const PANEL_COMMANDS: readonly string[] = commandButtons.map((b) => b.command);
+const PANEL_COMMANDS: readonly string[] = commandButtons().map((b) => b.command);
 
 function onWebviewMessage(msg: WebviewToHost): void {
   switch (msg.type) {
@@ -323,7 +325,7 @@ function onWebviewMessage(msg: WebviewToHost): void {
       void writeConfigValue(msg.key, msg.value).then((accepted) => {
         if (!accepted) {
           void panel.notifyConfigRejected();
-          void vscode.window.showErrorMessage(CONFIG_REJECTED);
+          void vscode.window.showErrorMessage(L().configRejected);
         }
       });
       break;

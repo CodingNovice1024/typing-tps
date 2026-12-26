@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
-import type { ConfigView, HostToWebview, LiveSnapshot, WebviewToHost } from './types';
-import { LOCALE_TAG, PANEL_SUBTITLE, PANEL_TITLE, STATE_LABEL } from './i18n';
+import type { ConfigView, HostToWebview, LiveSnapshot, Locale, WebviewToHost } from './types';
+import { L, getLocale } from './i18n';
 import { MSG } from './protocol';
 
 function nonce(): string {
@@ -16,6 +16,8 @@ export class Panel {
   private lastSnapshot: LiveSnapshot | null = null;
   private lastConfig: ConfigView | null = null;
   private pendingExport = false;
+  /** 当前 HTML 使用的语言；设置切换时重建 HTML 使静态文案与 Webview 脚本同步换语言 */
+  private htmlLocale: Locale | null = null;
 
   constructor(
     private readonly extensionUri: vscode.Uri,
@@ -29,7 +31,7 @@ export class Panel {
     }
     const p = vscode.window.createWebviewPanel(
       'typingTps.panel',
-      PANEL_TITLE,
+      L().panelTitle,
       vscode.ViewColumn.Beside,
       {
         enableScripts: true,
@@ -37,6 +39,7 @@ export class Panel {
         localResourceRoots: [vscode.Uri.joinPath(this.extensionUri, 'media')],
       },
     );
+    this.htmlLocale = getLocale();
     p.webview.html = this.buildHtml(p.webview);
     p.webview.onDidReceiveMessage((m: WebviewToHost) => this.onMessage(m));
     p.onDidDispose(() => {
@@ -61,6 +64,14 @@ export class Panel {
   update(s: LiveSnapshot, config: ConfigView): void {
     this.lastSnapshot = s;
     this.lastConfig = config;
+    if (this.ready && this.webviewPanel && config.locale !== this.htmlLocale) {
+      // 语言切换：HTML 里的标题、副标题、<html lang> 与脚本都按新语言重建；
+      // 重建后的 Webview 会再发 READY，onReady 补发最新快照与配置。
+      this.htmlLocale = config.locale;
+      this.ready = false;
+      this.webviewPanel.webview.html = this.buildHtml(this.webviewPanel.webview);
+      return;
+    }
     if (this.ready) this.post({ type: MSG.UPDATE, snapshot: s, config });
   }
 
@@ -91,12 +102,12 @@ export class Panel {
     );
     const n = nonce();
     return `<!DOCTYPE html>
-<html lang="${LOCALE_TAG}">
+<html lang="${L().localeTag}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource} 'unsafe-inline'; script-src 'nonce-${n}'; img-src ${webview.cspSource} data:; font-src ${webview.cspSource};">
-<title>${PANEL_TITLE}</title>
+<title>${L().panelTitle}</title>
 <style>
 :root { --fg: var(--vscode-editor-foreground, #cccccc); --muted: var(--vscode-descriptionForeground, #8b8b8b);
         --bg: var(--vscode-editor-background, #1e1e1e); --panel: var(--vscode-editorWidget-background, #252526);
@@ -145,8 +156,8 @@ button.secondary { background: var(--vscode-button-secondaryBackground, #3a3d41)
 </style>
 </head>
 <body>
-<h1>${PANEL_TITLE}<span class="state" id="state">${STATE_LABEL.running}</span></h1>
-<div class="sub" id="sub">${PANEL_SUBTITLE}</div>
+<h1><span id="panel-title">${L().panelTitle}</span><span class="state" id="state">${L().stateLabel.running}</span></h1>
+<div class="sub" id="sub">${L().panelSubtitle}</div>
 <div class="err" id="err" style="display:none"></div>
 <div class="cards" id="cards"></div>
 <div class="chartbox">

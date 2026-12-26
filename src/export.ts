@@ -1,13 +1,6 @@
 import * as vscode from 'vscode';
 import * as os from 'os';
-import {
-  EXPORT_ERROR_INVALID_DATA,
-  OPEN_FILE,
-  OPEN_FOLDER,
-  PNG_FILTER_LABEL,
-  exportErrorRetry,
-  exportSuccess,
-} from './i18n';
+import { L, exportErrorRetry, exportSuccess } from './i18n';
 
 function timestamp(): string {
   const d = new Date();
@@ -26,13 +19,13 @@ export async function savePng(dataUrl: string): Promise<void> {
 
   const uri = await vscode.window.showSaveDialog({
     defaultUri,
-    filters: { [PNG_FILTER_LABEL]: ['png'] },
+    filters: { [L().pngFilterLabel]: ['png'] },
   });
   if (!uri) return;
 
   const comma = dataUrl.indexOf(',');
   if (comma < 0 || !dataUrl.startsWith('data:image/png')) {
-    void vscode.window.showErrorMessage(EXPORT_ERROR_INVALID_DATA);
+    void vscode.window.showErrorMessage(L().exportErrorInvalidData);
     return;
   }
 
@@ -47,12 +40,12 @@ export async function savePng(dataUrl: string): Promise<void> {
 
   const pick = await vscode.window.showInformationMessage(
     exportSuccess(fileName),
-    OPEN_FILE,
-    OPEN_FOLDER,
+    L().openFile,
+    L().openFolder,
   );
-  if (pick === OPEN_FILE) {
+  if (pick === L().openFile) {
     await vscode.env.openExternal(uri);
-  } else if (pick === OPEN_FOLDER) {
+  } else if (pick === L().openFolder) {
     await vscode.commands.executeCommand('revealFileInOS', uri);
   }
 }

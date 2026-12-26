@@ -1,42 +1,28 @@
 import type { ConfigKey, ConfigView, CurvePoint, HostToWebview, LiveSnapshot, WebviewToHost } from '../types';
 import {
-  REPORT_TITLE,
-  STATE_LABEL,
-  TOKENIZER_UNAVAILABLE,
-  SLOW_MODE_HINT,
-  SETTINGS_TITLE,
-  SETTINGS_HINT,
-  COMMANDS_TITLE,
-  CONFIG_SAVED,
-  CONFIG_REJECTED,
-  NO_EXPORT_FIELDS,
-  FORMATTING_STATE_LABEL,
+  L,
+  setLocale,
   formattingStateLabel,
-  settingsLabels,
   commandButtons,
   exportFieldLabels,
+  languageOptions,
   cardLabels,
   cardValues,
   legendLabels,
   hoverText,
   thresholdHistoryLine,
-  WAITING_FOR_INPUT,
-  EXPORT_NO_DATA,
-  EXPORT_CANVAS_UNAVAILABLE,
-  LEGEND_LEFT_AXIS,
-  LEGEND_RIGHT_AXIS,
-  CARD_FREEZE_COUNT,
-  CARD_FREEZE_DURATION,
   reportSessionRange,
   reportFooter,
 } from '../i18n';
 import { formatCount, formatDuration, formatSpeed, wallClock } from '../units';
-import { CFG_KEY, EXPORT_FIELD_OPTIONS, FIELD, MSG } from '../protocol';
+import { CFG_KEY, EXPORT_FIELD_OPTIONS, FIELD, LOCALE, MSG } from '../protocol';
+import type { Locale } from '../types';
 
 declare function acquireVsCodeApi(): { postMessage(m: WebviewToHost): void };
 const vscode = acquireVsCodeApi();
 
 const els = {
+  panelTitle: document.getElementById('panel-title') as HTMLElement,
   state: document.getElementById('state') as HTMLElement,
   sub: document.getElementById('sub') as HTMLElement,
   err: document.getElementById('err') as HTMLElement,
@@ -113,10 +99,10 @@ function cardCatalog(s: LiveSnapshot): Record<string, { k: string; v: string }> 
     [FIELD.TOTAL_DURATION]: { k: labels.duration, v: values.duration },
     [FIELD.TOTAL_TOKENS]: { k: labels.totalTokens, v: values.totalTokens },
     [FIELD.ACTIVE_THRESHOLD_HISTORY]: { k: labels.threshold, v: values.threshold },
-    [FIELD.FREEZE_COUNT]: { k: CARD_FREEZE_COUNT, v: String(s.freezeSegments.length) },
-    [FIELD.FREEZE_DURATION]: { k: CARD_FREEZE_DURATION, v: formatDuration(freezeWallDuration(s)) },
+    [FIELD.FREEZE_COUNT]: { k: L().cardFreezeCount, v: String(s.freezeSegments.length) },
+    [FIELD.FREEZE_DURATION]: { k: L().cardFreezeDuration, v: formatDuration(freezeWallDuration(s)) },
     // 只记录导出那一刻的开关状态，不统计次数 / token、不影响时间轴与曲线
-    [FIELD.FORMATTING_INCLUDED]: { k: FORMATTING_STATE_LABEL, v: formattingStateLabel(config?.excludeSaveWindow) },
+    [FIELD.FORMATTING_INCLUDED]: { k: L().formattingStateLabel, v: formattingStateLabel(config?.excludeSaveWindow) },
   };
 }
 
@@ -127,11 +113,11 @@ function renderCards(s: LiveSnapshot): void {
     .map((f) => `<div class="card"><div class="k">${esc(map[f].k)}</div><div class="v">${esc(map[f].v)}</div></div>`);
   els.cards.innerHTML = cards.length > 0
     ? cards.join('')
-    : `<div class="card"><div class="k">${esc(NO_EXPORT_FIELDS)}</div></div>`;
+    : `<div class="card"><div class="k">${esc(L().noExportFields)}</div></div>`;
 }
 
 function renderMeta(s: LiveSnapshot): void {
-  els.state.textContent = STATE_LABEL[s.state];
+  els.state.textContent = L().stateLabel[s.state];
   const labels = cardLabels(s.unitStyle);
   const legend = legendLabels(s.unitStyle);
   const p = palette();
@@ -150,13 +136,13 @@ function renderMeta(s: LiveSnapshot): void {
 
   if (!s.tokenizerReady) {
     els.err.style.display = 'block';
-    els.err.textContent = TOKENIZER_UNAVAILABLE + (s.error ? `：${s.error}` : '');
+    els.err.textContent = L().tokenizerUnavailable + (s.error ? `${L().reasonSeparator}${s.error}` : '');
   } else {
     els.err.style.display = 'none';
   }
   if (s.slowMode) {
     els.notice.style.display = 'block';
-    els.notice.textContent = SLOW_MODE_HINT;
+    els.notice.textContent = L().slowModeHint;
   } else {
     els.notice.style.display = 'none';
   }
@@ -185,56 +171,65 @@ function showSettingsMsg(text: string, isError = false): void {
 }
 
 function buildSettingsUi(): void {
-  const L = settingsLabels;
-  els.settingsTitle.textContent = SETTINGS_TITLE;
-  els.settingsHint.textContent = SETTINGS_HINT;
-  els.commandsTitle.textContent = COMMANDS_TITLE;
+  const W = L().settingsLabels;
+  els.settingsTitle.textContent = L().settingsTitle;
+  els.settingsHint.textContent = L().settingsHint;
+  els.commandsTitle.textContent = L().commandsTitle;
 
   els.settingsForm.innerHTML = `
     <div class="field">
-      <label for="cfg-${CFG_KEY.ACTIVE_THRESHOLD}">${esc(L[CFG_KEY.ACTIVE_THRESHOLD])}</label>
+      <label for="cfg-${CFG_KEY.ACTIVE_THRESHOLD}">${esc(W[CFG_KEY.ACTIVE_THRESHOLD])}</label>
       <div>
         <input id="cfg-${CFG_KEY.ACTIVE_THRESHOLD}" data-key="${CFG_KEY.ACTIVE_THRESHOLD}" type="number" min="0" max="60" step="0.1" />
-        <div class="hintline">${esc(L.activeThresholdHint)}</div>
+        <div class="hintline">${esc(W.activeThresholdHint)}</div>
       </div>
     </div>
     <div class="field">
-      <label for="cfg-${CFG_KEY.STOP_ON}">${esc(L[CFG_KEY.STOP_ON])}</label>
+      <label for="cfg-${CFG_KEY.STOP_ON}">${esc(W[CFG_KEY.STOP_ON])}</label>
       <div>
         <select id="cfg-${CFG_KEY.STOP_ON}" data-key="${CFG_KEY.STOP_ON}">
-          <option value="onSave">${esc(L.stopOnOnSave)}</option>
-          <option value="manual">${esc(L.stopOnManual)}</option>
+          <option value="onSave">${esc(W.stopOnOnSave)}</option>
+          <option value="manual">${esc(W.stopOnManual)}</option>
         </select>
       </div>
     </div>
     <div class="field">
-      <label for="cfg-${CFG_KEY.EXCLUDE_SAVE_WINDOW}">${esc(L[CFG_KEY.EXCLUDE_SAVE_WINDOW])}</label>
+      <label for="cfg-${CFG_KEY.EXCLUDE_SAVE_WINDOW}">${esc(W[CFG_KEY.EXCLUDE_SAVE_WINDOW])}</label>
       <div>
-        <label class="checkline"><input id="cfg-${CFG_KEY.EXCLUDE_SAVE_WINDOW}" data-key="${CFG_KEY.EXCLUDE_SAVE_WINDOW}" type="checkbox" />${esc(L[CFG_KEY.EXCLUDE_SAVE_WINDOW])}</label>
-        <div class="hintline">${esc(L.excludeSaveWindowHint)}</div>
+        <label class="checkline"><input id="cfg-${CFG_KEY.EXCLUDE_SAVE_WINDOW}" data-key="${CFG_KEY.EXCLUDE_SAVE_WINDOW}" type="checkbox" />${esc(W[CFG_KEY.EXCLUDE_SAVE_WINDOW])}</label>
+        <div class="hintline">${esc(W.excludeSaveWindowHint)}</div>
       </div>
     </div>
     <div class="field">
-      <label for="cfg-${CFG_KEY.UNIT_STYLE}">${esc(L[CFG_KEY.UNIT_STYLE])}</label>
+      <label for="cfg-${CFG_KEY.UNIT_STYLE}">${esc(W[CFG_KEY.UNIT_STYLE])}</label>
       <div>
         <select id="cfg-${CFG_KEY.UNIT_STYLE}" data-key="${CFG_KEY.UNIT_STYLE}">
-          <option value="token">${esc(L.unitToken)}</option>
-          <option value="tok">${esc(L.unitTok)}</option>
+          <option value="token">${esc(W.unitToken)}</option>
+          <option value="tok">${esc(W.unitTok)}</option>
         </select>
       </div>
     </div>
     <div class="field">
-      <label>${esc(L[CFG_KEY.EXPORT_FIELDS])}</label>
+      <label for="cfg-${CFG_KEY.LANGUAGE}">${esc(W[CFG_KEY.LANGUAGE])}</label>
+      <div>
+        <select id="cfg-${CFG_KEY.LANGUAGE}" data-key="${CFG_KEY.LANGUAGE}">
+          ${languageOptions().map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join('')}
+        </select>
+        <div class="hintline">${esc(W.languageHint)}</div>
+      </div>
+    </div>
+    <div class="field">
+      <label>${esc(W[CFG_KEY.EXPORT_FIELDS])}</label>
       <div>
         <div class="checkgrid">${EXPORT_FIELD_OPTIONS.map(
           (f) =>
-            `<label class="checkline"><input type="checkbox" data-field="${esc(f)}" />${esc(exportFieldLabels[f] ?? f)}</label>`,
+            `<label class="checkline"><input type="checkbox" data-field="${esc(f)}" />${esc(exportFieldLabels()[f] ?? f)}</label>`,
         ).join('')}</div>
-        <div class="hintline">${esc(L.exportFieldsHint)}</div>
+        <div class="hintline">${esc(W.exportFieldsHint)}</div>
       </div>
     </div>`;
 
-  els.commandButtons.innerHTML = commandButtons
+  els.commandButtons.innerHTML = commandButtons()
     .map((b) => `<button type="button" data-command="${esc(b.command)}">${esc(b.label)}</button>`)
     .join('');
 
@@ -285,6 +280,8 @@ function syncSettingsForm(c: ConfigView): void {
       el.checked = c.excludeSaveWindow;
     } else if (key === CFG_KEY.UNIT_STYLE && el instanceof HTMLSelectElement) {
       el.value = c.unitStyle;
+    } else if (key === CFG_KEY.LANGUAGE && el instanceof HTMLSelectElement) {
+      el.value = c.language;
     }
   });
   els.settingsForm.querySelectorAll<HTMLInputElement>('input[data-field]').forEach((box) => {
@@ -293,7 +290,25 @@ function syncSettingsForm(c: ConfigView): void {
   });
 }
 
-buildSettingsUi();
+/* ---------------- 界面语言 ---------------- */
+
+/** Webview 侧当前语言；与宿主 config.locale 不一致时重建全部静态文案与设置表单 */
+let webviewLocale: Locale | null = null;
+
+function applyLocale(next: Locale): void {
+  const locale = next === LOCALE.ZH_CN ? LOCALE.ZH_CN : LOCALE.EN;
+  setLocale(locale);
+  webviewLocale = locale;
+  document.documentElement.lang = L().localeTag;
+  document.title = L().panelTitle;
+  els.panelTitle.textContent = L().panelTitle;
+  els.sub.textContent = L().panelSubtitle;
+  // 切换语言时清掉旧语言残留的 hover 浮层与设置提示，避免下次显示前出现旧文案
+  els.tip.textContent = '';
+  els.tip.style.display = 'none';
+  els.settingsMsg.textContent = '';
+  buildSettingsUi(); // 表单、按钮、hint 与选项文字都按新语言重建
+}
 
 /* ---------------- 曲线绘制 ---------------- */
 
@@ -391,8 +406,8 @@ function drawChart(
   if (withLegendBox) {
     const legend = legendLabels(s.unitStyle);
     const items = [
-      { color: p.accent, text: `${legend.cumulative}${LEGEND_LEFT_AXIS}` },
-      { color: p.warn, text: `${legend.rolling}${LEGEND_RIGHT_AXIS}` },
+      { color: p.accent, text: L().legendLeftAxis(legend.cumulative) },
+      { color: p.warn, text: L().legendRightAxis(legend.rolling) },
       { color: p.muted, text: legend.thresholdMark },
     ];
     ctx.font = '13px sans-serif';
@@ -449,7 +464,7 @@ function drawChart(
   if (pts.length === 0) {
     ctx.fillStyle = p.muted;
     ctx.textAlign = 'center';
-    ctx.fillText(WAITING_FOR_INPUT, plot.x + plot.w / 2, plot.y + plot.h / 2);
+    ctx.fillText(L().waitingForInput, plot.x + plot.w / 2, plot.y + plot.h / 2);
     ctx.restore();
     return;
   }
@@ -524,7 +539,7 @@ function redraw(): void {
 
 function renderExportPng(): string {
   const s = snapshot;
-  if (!s) throw new Error(EXPORT_NO_DATA);
+  if (!s) throw new Error(L().exportNoData);
   const W = 1400;
   const DPR = 2;
 
@@ -548,7 +563,7 @@ function renderExportPng(): string {
   canvas.width = W * DPR;
   canvas.height = H * DPR;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error(EXPORT_CANVAS_UNAVAILABLE);
+  if (!ctx) throw new Error(L().exportCanvasUnavailable);
   ctx.scale(DPR, DPR);
 
   const p = palette();
@@ -559,7 +574,7 @@ function renderExportPng(): string {
   ctx.fillStyle = p.fg;
   ctx.font = 'bold 28px sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(REPORT_TITLE, 48, 56);
+  ctx.fillText(L().reportTitle, 48, 56);
   ctx.font = '15px sans-serif';
   ctx.fillStyle = p.muted;
   const endWall = s.finishedAtWall ? wallClock(s.finishedAtWall) : wallClock(Date.now());
@@ -573,7 +588,7 @@ function renderExportPng(): string {
     ctx.fillStyle = p.muted;
     ctx.font = '14px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(NO_EXPORT_FIELDS, 48, top + 24);
+    ctx.fillText(L().noExportFields, 48, top + 24);
   }
   cards.forEach((c, i) => {
     const col = i % cols;
@@ -735,8 +750,9 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
   const msg = event.data;
   if (msg.type === MSG.UPDATE) {
     snapshot = msg.snapshot;
+    if (msg.config.locale !== webviewLocale) applyLocale(msg.config.locale);
     const key = JSON.stringify(msg.config);
-    if (config !== null && key !== lastConfigKey) showSettingsMsg(CONFIG_SAVED);
+    if (config !== null && key !== lastConfigKey) showSettingsMsg(L().configSaved);
     lastConfigKey = key;
     config = msg.config;
     fields = msg.config.exportFields;
@@ -746,7 +762,7 @@ window.addEventListener('message', (event: MessageEvent<HostToWebview>) => {
     renderMeta(snapshot);
     redraw();
   } else if (msg.type === MSG.CONFIG_REJECTED) {
-    showSettingsMsg(CONFIG_REJECTED, true);
+    showSettingsMsg(L().configRejected, true);
   } else if (msg.type === MSG.REQUEST_EXPORT) {
     try {
       const dataUrl = renderExportPng();

@@ -5,12 +5,20 @@ import { createTokenizer } from '../src/tokenizer';
 import { ContributionBuffer, Session } from '../src/session';
 import { Timeline } from '../src/timeline';
 import { peakAndMin, averageSpeed, applyIdleTimeout } from '../src/stats';
-import { statusBarText, statusBarTooltip, cardLabels, legendLabels } from '../src/i18n';
+import {
+  statusBarText, statusBarTooltip, cardLabels, legendLabels,
+  setLocale, getLocale, languageOptions, commandButtons, exportFieldLabels, formattingStateLabel,
+  hoverText, cardValues, thresholdHistoryLine, formatThreshold,
+} from '../src/i18n';
 import { formatSpeed, formatCpm, formatCount, formatDuration } from '../src/units';
 import { TERM_TOKEN, speedUnit, countUnit } from '../src/i18n';
+import { LOCALE, LANGUAGE, FIELD } from '../src/protocol';
+import { resolveLocale, isChineseLocale } from '../src/locale';
 import type { LiveSnapshot } from '../src/types';
 
 const root = process.cwd();
+// 既有断言按简体中文文案写；M 节新增英文 / locale 解析断言，切到英文后再切回
+setLocale(LOCALE.ZH_CN);
 let pass = 0;
 let fail = 0;
 
@@ -179,10 +187,17 @@ const snap: LiveSnapshot = {
   peak: 20.1, min: 1.2, startedAtWall: Date.now(), finishedAtWall: null,
   tokenizerReady: true, error: null, slowMode: false,
 };
-eq('F9 状态栏文案', statusBarText(snap), '12.34 token/s · 320 CPM · 1,284 token');
-eq('F10 tok 状态栏', statusBarText({ ...snap, unitStyle: 'tok' }), '12.34 tok/s · 320 CPM · 1,284 tok');
+eq('F9 状态栏文案', statusBarText(snap), '⌨ 12.34 token/s · 320 CPM · 1,284 token');
+eq('F10 tok 状态栏', statusBarText({ ...snap, unitStyle: 'tok' }), '⌨ 12.34 tok/s · 320 CPM · 1,284 tok');
 ok('F11 停止前缀', statusBarText({ ...snap, state: 'stopped' }).startsWith('⏸ '));
 ok('F12 定格前缀', statusBarText({ ...snap, state: 'frozen' }).startsWith('❄ '));
+ok('F12b 运行中显示键盘前缀', statusBarText(snap).startsWith('⌨ '));
+ok('F12c 三前缀互斥',
+  statusBarText({ ...snap, state: 'stopped' }).indexOf('⌨') === -1 &&
+  statusBarText({ ...snap, state: 'stopped' }).indexOf('❄') === -1 &&
+  statusBarText({ ...snap, state: 'frozen' }).indexOf('⏸') === -1 &&
+  statusBarText({ ...snap, state: 'frozen' }).indexOf('⌨') === -1 &&
+  statusBarText(snap).indexOf('⏸') === -1 && statusBarText(snap).indexOf('❄') === -1);
 ok('F13 tooltip 标注 60 秒平均', statusBarTooltip(snap).includes('最近 60 秒平均'));
 ok('F14 tooltip 含总用时', statusBarTooltip(snap).includes('03:12.4'));
 ok('F15 0s 显示关闭', statusBarTooltip({ ...snap, activeThreshold: 0 }).includes('活跃阈值 关闭'));
@@ -311,6 +326,56 @@ section('J · 分词失败降级');
 const bad = createTokenizer('{ not json', '{}');
 eq('J1 加载失败标记', bad.ready, false);
 eq('J2 编码返回 -1', bad.encode('x').count, -1);
+
+/* ---------------- M. 界面语言解析与英文 catalog ---------------- */
+section('M · 界面语言');
+ok('M1 isChineseLocale 简体', isChineseLocale('zh-CN'));
+ok('M2 isChineseLocale 繁体 / 纯 zh / 下划线', isChineseLocale('zh-Hant-TW') && isChineseLocale('zh') && isChineseLocale('zh_CN'));
+ok('M3 isChineseLocale 英文 / 空', !isChineseLocale('en-US') && !isChineseLocale('fr') && !isChineseLocale(null));
+eq('M4 auto + 中文显示语言', resolveLocale(LANGUAGE.AUTO, 'zh-cn', 'en-US'), LOCALE.ZH_CN);
+eq('M5 auto + 英文显示语言', resolveLocale(LANGUAGE.AUTO, 'en', 'zh-CN'), LOCALE.EN);
+eq('M6 auto + 其他语言', resolveLocale(LANGUAGE.AUTO, 'ja', 'ja-JP'), LOCALE.EN);
+eq('M7 auto 显示语言缺席，运行时中文', resolveLocale(LANGUAGE.AUTO, undefined, 'zh_CN.UTF-8'), LOCALE.ZH_CN);
+eq('M8 auto 两者都不明确 → 英文', resolveLocale(LANGUAGE.AUTO, undefined, null), LOCALE.EN);
+eq('M9 显式英文覆盖中文系统', resolveLocale(LANGUAGE.EN, 'zh-cn', 'zh-CN'), LOCALE.EN);
+eq('M10 显式中文覆盖英文系统', resolveLocale(LANGUAGE.ZH_CN, 'en', 'en-US'), LOCALE.ZH_CN);
+
+eq('M11 初始 locale 为中文', getLocale(), LOCALE.ZH_CN);
+setLocale(LOCALE.EN);
+eq('M12 切到英文', getLocale(), LOCALE.EN);
+eq('M13 英文状态栏仍带 ⌨ 前缀', statusBarText(snap), '⌨ 12.34 token/s · 320 CPM · 1,284 token');
+eq('M14 英文停止前缀', statusBarText({ ...snap, state: 'stopped' }).startsWith('⏸ '), true);
+eq('M15 英文定格前缀', statusBarText({ ...snap, state: 'frozen' }).startsWith('❄ '), true);
+ok('M16 英文 tooltip 标题', statusBarTooltip(snap).includes('Last 60 seconds'));
+ok('M17 英文 tooltip 不含中文', !/[\u4e00-\u9fff]/.test(statusBarTooltip(snap)));
+ok('M18 英文 tooltip 带失败原因',
+  statusBarTooltip({ ...snap, tokenizerReady: false, error: 'bad json' }).includes('Tokenizer unavailable: bad json'));
+eq('M19 英文阈值 0 显示 Off', formatThreshold(0), 'Off');
+ok('M20 英文 tooltip 阈值', statusBarTooltip({ ...snap, activeThreshold: 0 }).includes('Active threshold Off'));
+eq('M21 英文统计卡标签', cardLabels('tok').avg, 'Average tok/s');
+eq('M22 英文总数标签', cardLabels('token').totalTokens, 'Total Tokens');
+eq('M23 英文最低速度标签', cardLabels('token').min, 'Minimum Typing Speed (above 0 token/s)');
+eq('M24 英文图例累计', legendLabels('token').cumulative, 'Cumulative Tokens');
+eq('M25 英文横轴标签', legendLabels('token').xAxis, 'Active Time / s');
+eq('M26 英文纵轴仍随 unitStyle', legendLabels('tok').yAxis, 'tok');
+ok('M27 英文 hover 浮层', hoverText('token', 12.3, 42, -0.5).includes('Speed now -0.50 token/s'));
+eq('M28 英文峰值卡数值', cardValues(snap).peak, '20.10 token/s');
+eq('M29 英文阈值史行', thresholdHistoryLine({ tActive: 1.2, tWall: '10:00:00', value: 0 }), 'T=1.2 s (10:00:00) → Off');
+eq('M30 语言选项 3 项', languageOptions().length, 3);
+eq('M31 语言选项取值', languageOptions().map((o) => o.value).join(','), 'auto,en,zh-cn');
+ok('M32 语言选项标签为英文', languageOptions()[0].label.includes('Auto'));
+eq('M33 英文按钮仍 5 个', commandButtons().length, 5);
+ok('M34 英文按钮标签', commandButtons()[0].label === 'Start' && commandButtons()[4].label === 'Freeze / Resume');
+eq('M35 英文导出字段名', exportFieldLabels()[FIELD.TOTAL_TOKENS], 'Total Tokens');
+eq('M36 格式化开关状态英文', formattingStateLabel(false), 'Included');
+eq('M37 格式化开关默认英文', formattingStateLabel(undefined), 'Excluded');
+ok('M38 英文统计卡与图例不混入中文', !/[\u4e00-\u9fff]/.test(cardLabels('token').peak + legendLabels('token').rolling));
+
+setLocale(LOCALE.ZH_CN);
+eq('M39 切回中文', getLocale(), LOCALE.ZH_CN);
+eq('M40 中文统计卡标签恢复', cardLabels('tok').avg, '平均 tok/s');
+eq('M41 中文按钮标签恢复', commandButtons()[0].label, '开始统计');
+eq('M42 中文语言选项标签恢复', languageOptions()[0].label, '自动（跟随系统语言）');
 
 console.log(`\n=== 自测结果：${pass} 通过 / ${fail} 失败 ===`);
 if (fail > 0) process.exit(1);

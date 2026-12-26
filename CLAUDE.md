@@ -12,15 +12,15 @@ TypingTPS 是一个纯本地运行的 VS Code 扩展：按随包分发的 DeepSe
 
 ```
 typing-tps/
-├── package.json / package.nls.json   # 清单与本地化文案
-├── src/                             # 14 个 .ts；webview/panelMain.ts 为浏览器侧入口
+├── package.json / package.nls*.json  # 清单与中英文本地化文案
+├── src/                             # 15 个 .ts；webview/panelMain.ts 为浏览器侧入口
 ├── media/                           # tokenizer.json、tokenizer_config.json、panel.js、icon.png
 ├── dist/                            # extension.js（构建产物，.gitignore 排除）
 ├── scripts/                         # pack.cjs（VSIX 打包）、zip.cjs（纯 Node ZIP writer）
 ├── tests/                           # selfcheck.ts 与 5 个 .cjs 测试脚本
 ├── docs/                            # 架构、编码规范、编程原则示例
 ├── licenses/@huggingface/tokenizers/LICENSE
-├── README.md / CHANGELOG.md / LICENSE / THIRD-PARTY-NOTICES.md
+├── README.md / README.en.md / CHANGELOG.md / LICENSE / THIRD-PARTY-NOTICES.md
 └── AGENTS.md / CLAUDE.md            # 本文件与兼容软链接
 ```
 
@@ -34,8 +34,8 @@ typing-tps/
 | 代码格式化 | 项目未配置 formatter |
 | 质量检查 | `npm run compile`（`tsc --noEmit`）；项目未配置 lint |
 | 运行测试 | `npm test` |
-| 生成安装包 | `npm run package`（`scripts/pack.cjs`，输出 `typing-tps-0.1.0.vsix`） |
-| 安装扩展 | `code --install-extension typing-tps-0.1.0.vsix` |
+| 生成安装包 | `npm run package`（`scripts/pack.cjs`，输出 `typing-tps-0.2.0.vsix`） |
+| 安装扩展 | `code --install-extension typing-tps-0.2.0.vsix` |
 
 `npm test` 依次执行 `tests/run.cjs`（逻辑自测）、`smoke.cjs`、`degrade.cjs`、`catalog.cjs`、`zip.cjs`。
 
@@ -46,20 +46,22 @@ typing-tps/
 ```
 src/extension.ts          宿主入口：配置、会话、事件注册、刷新调度
 ├── config.ts / tokenizer.ts / export.ts / statusBar.ts / panel.ts   （import vscode）
+├── locale.ts             界面语言解析：language 设置 → locale（Intl / LANG 兜底）
 ├── session.ts            Session 状态机 + ContributionBuffer（按文档隔离）
 │   ├── timeline.ts       有效时间轴、曲线点、60s 滚动平均、抽稀
 │   └── stats.ts          peakAndMin / averageSpeed / applyIdleTimeout
 ├── protocol.ts           控制流标识符唯一来源（MSG/CMD/STATE/CFG_KEY/FIELD…）
-├── i18n.ts               用户可见文案唯一来源
+├── i18n.ts               用户可见文案唯一来源：英文 / 简体中文双 catalog，setLocale 切换
 ├── units.ts / types.ts   纯数值格式 / 共享纯类型
 └── webview/panelMain.ts  Canvas 曲线、设置界面、PNG 渲染、交互
 ```
 
 ### 扩展贡献点
 
-- 6 个命令 `typingTps.*`（`openPanel` / `start` / `stop` / `reset` / `export` / `toggleFreeze`），5 个设置键 `typingTps.*`（`activeThreshold` / `stopOn` / `excludeSaveWindow` / `exportFields` / `unitStyle`），1 个默认键位（`toggleFreeze`，Win/Linux `Ctrl+Alt+Shift+T`、macOS `Cmd+Alt+Shift+T`，`when: "editorTextFocus"`）。
+- 6 个命令 `typingTps.*`（`openPanel` / `start` / `stop` / `reset` / `export` / `toggleFreeze`），6 个设置键 `typingTps.*`（`activeThreshold` / `stopOn` / `excludeSaveWindow` / `exportFields` / `unitStyle` / `language`），1 个默认键位（`toggleFreeze`，Win/Linux `Ctrl+Alt+Shift+T`、macOS `Cmd+Alt+Shift+T`，`when: "editorTextFocus"`）。
 - 宿主与 Webview 通过 `MSG` 的 8 个消息 type 通信；`LiveSnapshot` 是一次完整快照。设置写入走 `CONFIG_KEYS` 白名单，命令按钮走由 `i18n.commandButtons` 派生的 `PANEL_COMMANDS`。
 - 本项目不是 REST / GraphQL 服务，没有服务端 API、认证或错误码表。
+- `package.nls.json`（英文默认）与 `package.nls.zh-cn.json`（简体中文）由 VS Code 显示语言选择；`typingTps.language` 只控制扩展内界面文案，不影响清单文案。
 
 ### 数据流与状态
 
@@ -73,9 +75,9 @@ src/extension.ts          宿主入口：配置、会话、事件注册、刷新
 
 ### 代码规范
 
-> 本项目编码规范（从 14 个源文件实测分析）→ 见 `docs/CODING_STYLE.md`
+> 本项目编码规范（从 15 个源文件实测分析）→ 见 `docs/CODING_STYLE.md`
 
-分层硬约束：`src/protocol.ts` 只放控制流标识符且不含 UI 文案、不 import `vscode`；`src/i18n.ts` 是用户可见文案唯一来源；`src/types.ts` 不 import `vscode`；`tests/catalog.cjs` 静态检查前两条。
+分层硬约束：`src/protocol.ts` 只放控制流标识符且不含 UI 文案、不 import `vscode`；`src/i18n.ts` 是用户可见文案唯一来源（两套 catalog 由 `setLocale` 切换）；`src/types.ts` 不 import `vscode`；`src/locale.ts` 负责语言解析；`tests/catalog.cjs` 静态检查前两条。
 
 ### 通用约定
 
@@ -165,14 +167,15 @@ npm test
 npm run package
 ```
 
-`npm test` 覆盖 131 项逻辑自测、38 项宿主冒烟、8 项降级冒烟、4 项文案 SSOT 覆盖率、13 项 ZIP 自测。扩展宿主内的实际观感、Canvas 导出 PNG 与快捷键手感不在自动化测试覆盖范围内，需在 Extension Development Host 手工确认。
+`npm test` 覆盖 175 项逻辑自测、45 项宿主冒烟、8 项降级冒烟、4 项文案 SSOT 覆盖率、13 项 ZIP 自测。扩展宿主内的实际观感、Canvas 导出 PNG 与快捷键手感不在自动化测试覆盖范围内，需在 Extension Development Host 手工确认。
 
 ## 6. 文档导航
 
 | 文档 | 路径 | 说明 |
 |------|------|------|
-| 项目说明 | `README.md` | 安装、使用、设置项、命令与统计口径 |
-| 更新日志 | `CHANGELOG.md` | `0.1.0` 首个公开版本说明 |
+| 项目说明 | `README.md` | 中文使用说明：安装、设置项、命令与统计口径 |
+| 英文说明 | `README.en.md` | 英文使用说明；与中文版顶部互指的语言切换链接均为 GitHub 绝对 URL，不随 `.vsix` 分发 |
+| 更新日志 | `CHANGELOG.md` | 自 0.2.0 起中英双语；`0.1.0` 首个公开版本的历史条目保持原文 |
 | 架构设计 | `docs/ARCHITECTURE.md` | 运行形态、模块分层、数据流、状态机、打包 |
 | 编码规范 | `docs/CODING_STYLE.md` | 从源码实测的命名、排版、注释、错误处理约定 |
 | 编程原则示例 | `docs/programming-principles-examples.md` | 第 4 章四条原则的正反示例 |

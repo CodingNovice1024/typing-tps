@@ -1,7 +1,7 @@
 /**
  * 控制流标识符的唯一来源：消息通道、命令 ID、设置键、导出字段键与白名单。
  * 此文件不含任何用户可见文案、不 import 'vscode'，宿主 / Webview / 单测共用。
- * 用户可见文案统一在 src/i18n.ts（locale 切换只需收敛到那一个点）。
+ * 用户可见文案统一在 src/i18n.ts（中英两套 catalog 由 setLocale 切换，收敛到那一个点）。
  */
 
 /** Webview ↔ 宿主消息 type */
@@ -45,6 +45,19 @@ export const UNIT_STYLE = {
   TOK: 'tok',
 } as const;
 
+/** language 设置取值 */
+export const LANGUAGE = {
+  AUTO: 'auto',
+  EN: 'en',
+  ZH_CN: 'zh-cn',
+} as const;
+
+/** 解析后的界面 locale（与 language 的取值不同：auto 会被解析掉） */
+export const LOCALE = {
+  EN: 'en',
+  ZH_CN: 'zh-cn',
+} as const;
+
 /** VSCode 配置节名 */
 export const CONFIG_SECTION = 'typingTps';
 
@@ -55,6 +68,7 @@ export const CFG_KEY = {
   EXCLUDE_SAVE_WINDOW: 'excludeSaveWindow',
   EXPORT_FIELDS: 'exportFields',
   UNIT_STYLE: 'unitStyle',
+  LANGUAGE: 'language',
 } as const;
 
 /** exportFields 字段键（裸名，不随单位设置变化） */

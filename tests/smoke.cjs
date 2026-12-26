@@ -72,7 +72,7 @@ const fakeVscode = {
       return undefined;
     },
   },
-  env: { openExternal: async () => true },
+  env: { openExternal: async () => true, language: 'zh-cn' },
 };
 
 const originalLoad = Module._load;
@@ -340,6 +340,36 @@ global.setInterval = (...args) => {
   await sleep(250);
   ok('恢复默认排除后窗口内变更被丢弃', statusItem.text === beforeExclude, `${beforeExclude} → ${statusItem.text}`);
   handlers.didSave(D);
+
+  /* ---------- 界面语言：系统语言 / 设置切换 ---------- */
+  // 自动模式：VS Code 显示语言为英文时，界面文案切英文，数值与前缀不变
+  const textBeforeLocale = statusItem.text;
+  fakeVscode.env.language = 'en';
+  hotConfig();
+  ok('自动模式切英文 tooltip', statusItem.tooltip.includes('Last 60 seconds'), statusItem.tooltip);
+  ok('切英文不改读数与 ⌨ 前缀', statusItem.text === textBeforeLocale, statusItem.text);
+  ok('切英文后 tooltip 无中文', !/[\u4e00-\u9fff]/.test(statusItem.tooltip));
+
+  // 设置项显式指定中文，覆盖英文系统语言
+  cfgData.language = 'zh-cn';
+  hotConfig();
+  ok('显式中文覆盖英文系统', statusItem.tooltip.includes('最近 60 秒平均'), statusItem.tooltip);
+
+  // 设置项显式指定英文，覆盖中文系统语言
+  fakeVscode.env.language = 'zh-cn';
+  cfgData.language = 'en';
+  hotConfig();
+  ok('显式英文覆盖中文系统', statusItem.tooltip.includes('Last 60 seconds'), statusItem.tooltip);
+
+  // 语言设置写入白名单与非法值拒绝
+  const beforeLangWrites = configWrites.length;
+  handlers.webviewMessage({ type: 'setConfig', key: 'language', value: 'zh-cn' });
+  await sleep(100);
+  const wLang = configWrites.filter((w) => w.key === 'language').pop();
+  ok('设置界面写入 language', !!wLang && wLang.value === 'zh-cn', JSON.stringify(wLang));
+  handlers.webviewMessage({ type: 'setConfig', key: 'language', value: 'fr' });
+  await sleep(100);
+  ok('非法 language 值被拒绝', configWrites.length === beforeLangWrites + 1, String(configWrites.length - beforeLangWrites));
 
   console.log(`\n=== 冒烟结果：${pass} 通过 / ${fail} 失败 ===`);
   if (typeof ext.deactivate === 'function') ext.deactivate();

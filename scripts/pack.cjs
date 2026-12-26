@@ -25,6 +25,7 @@ const esc = (s) =>
 const files = [
   'package.json',
   'package.nls.json',
+  'package.nls.zh-cn.json',
   'README.md',
   'CHANGELOG.md',
   'LICENSE',
@@ -71,6 +72,11 @@ const tags = (pkg.keywords ?? []).join(',');
 const categories = (pkg.categories ?? []).join(',');
 const description = nlsValue(pkg.description);
 const displayName = nlsValue(pkg.displayName);
+// 清单里出现的 package.nls.<locale>.json 决定 LocalizedLanguages，避免手写值与实际文件不符
+const localizedLanguages = fs.readdirSync(root)
+  .filter((f) => /^package\.nls\.[a-z][a-z0-9-]*\.json$/i.test(f))
+  .map((f) => f.slice('package.nls.'.length, -'.json'.length).toLowerCase())
+  .join(',');
 // 对齐 vsce IconProcessor：package.json 声明 icon 时，文件必须随包，且写进 manifest 的 <Icon> 与 Icons.Default Asset
 const iconRel = typeof pkg.icon === 'string' ? pkg.icon.replace(/\\/g, '/').replace(/^\/+/, '') : '';
 const iconVsix = iconRel ? `extension/${iconRel}` : '';
@@ -90,7 +96,7 @@ const manifest = `<?xml version="1.0" encoding="utf-8"?>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionDependencies" Value=""/>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionPack" Value=""/>
       <Property Id="Microsoft.VisualStudio.Code.ExtensionKind" Value=""/>
-      <Property Id="Microsoft.VisualStudio.Code.LocalizedLanguages" Value=""/>
+      <Property Id="Microsoft.VisualStudio.Code.LocalizedLanguages" Value="${esc(localizedLanguages)}"/>
       <Property Id="Microsoft.VisualStudio.Code.PreRelease" Value="false"/>
       <Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="${esc(repo)}"/>
       <Property Id="Microsoft.VisualStudio.Services.Links.Getstarted" Value=""/>

@@ -1,8 +1,10 @@
 /** 全项目共享的纯类型。此文件不得 import 'vscode'，以便 Webview 与单测复用。 */
-import { CFG_KEY, MSG, STATE, STOP_ON, UNIT_STYLE } from './protocol';
+import { CFG_KEY, LANGUAGE, LOCALE, MSG, STATE, STOP_ON, UNIT_STYLE } from './protocol';
 
 export type SessionState = typeof STATE[keyof typeof STATE];
 export type UnitStyle = typeof UNIT_STYLE[keyof typeof UNIT_STYLE];
+export type LanguageSetting = typeof LANGUAGE[keyof typeof LANGUAGE];
+export type Locale = typeof LOCALE[keyof typeof LOCALE];
 
 /** 一次计入事件对应曲线上的一个点 */
 export interface CurvePoint {
@@ -82,6 +84,9 @@ export interface ConfigView {
   excludeSaveWindow: boolean;
   exportFields: string[];
   unitStyle: UnitStyle;
+  language: LanguageSetting;
+  /** 由 language 与运行环境解析出的实际界面语言，供 Webview 与导出图切换文案 */
+  locale: Locale;
 }
 
 export type ConfigKey = typeof CFG_KEY[keyof typeof CFG_KEY];

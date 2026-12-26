@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { LiveSnapshot } from './types';
-import { STATUS_ITEM_NAME, statusBarText, statusBarTooltip } from './i18n';
+import { L, statusBarText, statusBarTooltip } from './i18n';
 import { CMD } from './protocol';
 
 export class StatusBar {
@@ -8,7 +8,7 @@ export class StatusBar {
 
   constructor() {
     this.item = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
-    this.item.name = STATUS_ITEM_NAME;
+    this.item.name = L().statusItemName;
     this.item.command = CMD.OPEN_PANEL;
     this.item.show();
   }

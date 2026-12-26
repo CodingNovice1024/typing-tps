@@ -3,7 +3,7 @@
   "displayName": "%displayName%",
   "description": "%description%",
   "icon": "media/icon.png",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "codingnovice1024",
   "license": "MIT",
   "repository": {
@@ -119,6 +119,16 @@
           ],
           "default": "token",
           "description": "%cfg.unitStyle%"
+        },
+        "typingTps.language": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "en",
+            "zh-cn"
+          ],
+          "default": "auto",
+          "description": "%cfg.language%"
         }
       }
     }

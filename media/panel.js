@@ -28,12 +28,22 @@
     TOKEN: "token",
     TOK: "tok"
   };
+  var LANGUAGE = {
+    AUTO: "auto",
+    EN: "en",
+    ZH_CN: "zh-cn"
+  };
+  var LOCALE = {
+    EN: "en",
+    ZH_CN: "zh-cn"
+  };
   var CFG_KEY = {
     ACTIVE_THRESHOLD: "activeThreshold",
     STOP_ON: "stopOn",
     EXCLUDE_SAVE_WINDOW: "excludeSaveWindow",
     EXPORT_FIELDS: "exportFields",
-    UNIT_STYLE: "unitStyle"
+    UNIT_STYLE: "unitStyle",
+    LANGUAGE: "language"
   };
   var FIELD = {
     PEAK_SPEED: "peakSpeed",
@@ -89,64 +99,268 @@
   function countUnit(style) {
     return style === UNIT_STYLE.TOK ? "tok" : "token";
   }
-  var REPORT_TITLE = "TypingTPS \xB7 \u4F1A\u8BDD\u62A5\u544A";
-  var TOKENIZER_UNAVAILABLE = "\u5206\u8BCD\u5668\u4E0D\u53EF\u7528";
-  var SLOW_MODE_HINT = "\u5185\u5BB9\u8F83\u957F\uFF0C\u7EDF\u8BA1\u53EF\u80FD\u53D8\u6162";
-  var WAITING_FOR_INPUT = "\u7B49\u5F85\u8F93\u5165\u2026";
-  var LEGEND_LEFT_AXIS = "\uFF08\u5DE6\u8F74\uFF09";
-  var LEGEND_RIGHT_AXIS = "\uFF08\u53F3\u8F74\uFF09";
-  var CARD_FREEZE_COUNT = "\u624B\u52A8\u5B9A\u683C\u6B21\u6570";
-  var CARD_FREEZE_DURATION = "\u5B9A\u683C\u603B\u65F6\u957F";
-  var EXPORT_NO_DATA = "\u6682\u65E0\u4F1A\u8BDD\u6570\u636E";
-  var EXPORT_CANVAS_UNAVAILABLE = "Canvas 2D \u4E0D\u53EF\u7528";
-  var DASH = "\u2014";
+  var EN = {
+    localeTag: "en",
+    panelTitle: "TypingTPS \xB7 Typing Speed",
+    statusItemName: "TypingTPS",
+    reportTitle: "TypingTPS \xB7 Session Report",
+    panelSubtitle: "Scroll to zoom \xB7 Drag to pan \xB7 Double-click to reset",
+    tokenizerUnavailable: "Tokenizer unavailable",
+    slowModeHint: "Long text, statistics may slow down",
+    clickToOpen: "Click to open panel",
+    waitingForInput: "Waiting for input\u2026",
+    pngFilterLabel: "PNG Image",
+    openFile: "Open File",
+    openFolder: "Show in Folder",
+    legendLeftAxis: (text) => `${text} (left axis)`,
+    legendRightAxis: (text) => `${text} (right axis)`,
+    cardFreezeCount: "Manual Freezes",
+    cardFreezeDuration: "Total Freeze Time",
+    exportNoData: "No session data",
+    exportCanvasUnavailable: "Canvas 2D unavailable",
+    exportErrorInvalidData: "Export failed: invalid image data (session data unaffected)",
+    dash: "\u2014",
+    thresholdOff: "Off",
+    reasonSeparator: ": ",
+    historyWall: (tWall) => ` (${tWall})`,
+    stateLabel: {
+      [STATE.RUNNING]: "Running",
+      [STATE.FROZEN]: "Manually Frozen",
+      [STATE.STOPPED]: "Stopped"
+    },
+    tooltipTitle: "TypingTPS \xB7 Last 60 seconds (average)",
+    tooltipTotalLabel: "Total",
+    tooltipAverageLabel: "Average",
+    tooltipThresholdLabel: "Active threshold",
+    tooltipStartedLabel: "Started",
+    tooltipFrozenLine: "Manually frozen \xB7 resume with new input or the shortcut again",
+    tooltipStoppedLine: "Stopped \xB7 next input starts a new session",
+    cardPeak: "Peak Typing Speed",
+    cardMinLabel: (unit) => `Minimum Typing Speed (above 0 ${unit})`,
+    cardAvgLabel: (unit) => `Average ${unit}`,
+    cardDuration: "Total Duration",
+    cardTotalTokens: "Total Tokens",
+    cardThreshold: "Active Threshold",
+    cardThresholdHistory: "Active Threshold History",
+    cardSessionRange: "Session Time",
+    legendCumulative: "Cumulative Tokens",
+    legendRolling: "60s Average",
+    legendXAxis: "Active Time / s",
+    legendFreeze: "Manual Freeze",
+    legendThresholdMark: "Threshold Change",
+    hoverCumulative: "Cumulative",
+    hoverSpeed: "Speed now",
+    settingsTitle: "Settings",
+    settingsHint: "Changes apply immediately; recorded data is unchanged.",
+    commandsTitle: "Actions",
+    noExportFields: "No stats selected \u2014 check them in Settings",
+    formattingStateLabel: "Formatting on Save",
+    formattingIncluded: "Included",
+    formattingExcluded: "Excluded",
+    configSaved: "Settings saved",
+    configRejected: "Invalid setting value; not saved",
+    settingsLabels: {
+      [CFG_KEY.ACTIVE_THRESHOLD]: "Active Duration (s)",
+      activeThresholdHint: "Pauses longer than this are excluded from total time; 0 includes pauses. Range 0\u201360, step 0.1",
+      [CFG_KEY.STOP_ON]: "Stop Condition",
+      stopOnOnSave: "Stop on Save (Ctrl+S)",
+      stopOnManual: "Manual Stop Only",
+      [CFG_KEY.EXCLUDE_SAVE_WINDOW]: "Exclude formatting-on-save changes",
+      excludeSaveWindowHint: 'Uncheck to count formatting changes made while saving. With "Stop on Save", the session is already frozen at Ctrl+S, so these changes still do not count \u2014 set the stop condition to "Manual Stop Only".',
+      [CFG_KEY.UNIT_STYLE]: "Unit Style",
+      unitToken: "token/s and token",
+      unitTok: "tok/s and tok",
+      [CFG_KEY.EXPORT_FIELDS]: "Stats to Show",
+      exportFieldsHint: "Checked items appear in the panel and the exported image.",
+      [CFG_KEY.LANGUAGE]: "Language",
+      languageHint: "Auto picks Chinese or English from the system language; other or unknown languages use English.",
+      languageAuto: "Auto (system language)",
+      languageEn: "English",
+      languageZh: "Simplified Chinese"
+    },
+    commandButtons: [
+      { command: CMD.START, label: "Start" },
+      { command: CMD.STOP, label: "Stop & Freeze" },
+      { command: CMD.RESET, label: "Reset Session" },
+      { command: CMD.EXPORT, label: "Export PNG" },
+      { command: CMD.TOGGLE_FREEZE, label: "Freeze / Resume" }
+    ],
+    exportFieldLabels: {
+      [FIELD.PEAK_SPEED]: "Peak Typing Speed",
+      [FIELD.MIN_SPEED]: "Minimum Typing Speed",
+      [FIELD.AVG_TOKEN_PER_SEC]: "Average Speed",
+      [FIELD.TOTAL_DURATION]: "Total Duration",
+      [FIELD.TOTAL_TOKENS]: "Total Tokens",
+      [FIELD.ACTIVE_THRESHOLD_HISTORY]: "Active Threshold",
+      [FIELD.FREEZE_COUNT]: "Manual Freezes",
+      [FIELD.FREEZE_DURATION]: "Total Freeze Time",
+      [FIELD.FORMATTING_INCLUDED]: "Formatting on Save"
+    },
+    exportErrorRetry: (msg) => `Export failed: ${msg} (retry possible; session data unaffected)`,
+    exportSuccess: (fileName) => `Session report exported: ${fileName}`,
+    exportReportFailure: (msg) => `Failed to export session report: ${msg} (session data unaffected)`,
+    reportSessionRange: (start, end) => `Session time ${start} \u2014 ${end}`,
+    reportFooter: (avgLabel) => `Peak / minimum come from the 60s rolling-average series; ${avgLabel} = total tokens / total duration.`
+  };
+  var ZH_CN = {
+    localeTag: "zh-CN",
+    panelTitle: "TypingTPS \xB7 \u6253\u5B57\u901F\u5EA6",
+    statusItemName: "TypingTPS",
+    reportTitle: "TypingTPS \xB7 \u4F1A\u8BDD\u62A5\u544A",
+    panelSubtitle: "\u6EDA\u8F6E\u7F29\u653E \xB7 \u62D6\u62FD\u5E73\u79FB \xB7 \u53CC\u51FB\u590D\u4F4D",
+    tokenizerUnavailable: "\u5206\u8BCD\u5668\u4E0D\u53EF\u7528",
+    slowModeHint: "\u5185\u5BB9\u8F83\u957F\uFF0C\u7EDF\u8BA1\u53EF\u80FD\u53D8\u6162",
+    clickToOpen: "\u70B9\u51FB\u6253\u5F00\u9762\u677F",
+    waitingForInput: "\u7B49\u5F85\u8F93\u5165\u2026",
+    pngFilterLabel: "PNG \u56FE\u7247",
+    openFile: "\u6253\u5F00\u6587\u4EF6",
+    openFolder: "\u6240\u5728\u6587\u4EF6\u5939",
+    legendLeftAxis: (text) => `${text}\uFF08\u5DE6\u8F74\uFF09`,
+    legendRightAxis: (text) => `${text}\uFF08\u53F3\u8F74\uFF09`,
+    cardFreezeCount: "\u624B\u52A8\u5B9A\u683C\u6B21\u6570",
+    cardFreezeDuration: "\u5B9A\u683C\u603B\u65F6\u957F",
+    exportNoData: "\u6682\u65E0\u4F1A\u8BDD\u6570\u636E",
+    exportCanvasUnavailable: "Canvas 2D \u4E0D\u53EF\u7528",
+    exportErrorInvalidData: "\u5BFC\u51FA\u5931\u8D25\uFF1A\u56FE\u7247\u6570\u636E\u65E0\u6548\uFF08\u4F1A\u8BDD\u6570\u636E\u672A\u53D7\u5F71\u54CD\uFF09",
+    dash: "\u2014",
+    thresholdOff: "\u5173\u95ED",
+    reasonSeparator: "\uFF1A",
+    historyWall: (tWall) => `\uFF08${tWall}\uFF09`,
+    stateLabel: {
+      [STATE.RUNNING]: "\u8FD0\u884C\u4E2D",
+      [STATE.FROZEN]: "\u624B\u52A8\u5B9A\u683C",
+      [STATE.STOPPED]: "\u5DF2\u5B9A\u683C"
+    },
+    tooltipTitle: "TypingTPS \xB7 \u6700\u8FD1 60 \u79D2\u5E73\u5747",
+    tooltipTotalLabel: "\u603B\u7528\u65F6",
+    tooltipAverageLabel: "\u5E73\u5747",
+    tooltipThresholdLabel: "\u6D3B\u8DC3\u9608\u503C",
+    tooltipStartedLabel: "\u4F1A\u8BDD\u5F00\u59CB",
+    tooltipFrozenLine: "\u624B\u52A8\u5B9A\u683C\u4E2D \xB7 \u65B0\u8F93\u5165\u6216\u518D\u6309\u5FEB\u6377\u952E\u6062\u590D",
+    tooltipStoppedLine: "\u5DF2\u5B9A\u683C \xB7 \u4E0B\u4E00\u6B21\u8F93\u5165\u81EA\u52A8\u5F00\u542F\u65B0\u4F1A\u8BDD",
+    cardPeak: "\u6700\u9AD8\u6253\u5B57\u901F\u5EA6",
+    cardMinLabel: (unit) => `\u6700\u4F4E\u6253\u5B57\u901F\u5EA6\uFF080 ${unit} \u4EE5\u4E0A\uFF09`,
+    cardAvgLabel: (unit) => `\u5E73\u5747 ${unit}`,
+    cardDuration: "\u603B\u7528\u65F6",
+    cardTotalTokens: `\u603B ${TERM_TOKEN} \u6570`,
+    cardThreshold: "\u5F53\u524D\u6D3B\u8DC3\u9608\u503C",
+    cardThresholdHistory: "\u6D3B\u8DC3\u9608\u503C\u53D8\u66F4\u53F2",
+    cardSessionRange: "\u4F1A\u8BDD\u65F6\u95F4",
+    legendCumulative: `\u7D2F\u8BA1 ${TERM_TOKEN}`,
+    legendRolling: "60s \u5E73\u5747",
+    legendXAxis: "\u6709\u6548\u65F6\u95F4 / s",
+    legendFreeze: "\u624B\u52A8\u5B9A\u683C\u6BB5",
+    legendThresholdMark: "\u9608\u503C\u53D8\u66F4",
+    hoverCumulative: "\u7D2F\u8BA1",
+    hoverSpeed: "\u6B64\u523B\u901F\u5EA6",
+    settingsTitle: "\u8BBE\u7F6E",
+    settingsHint: "\u6539\u52A8\u7ACB\u5373\u751F\u6548\uFF0C\u5DF2\u8BB0\u5F55\u7684\u6570\u636E\u4E0D\u53D8\u3002",
+    commandsTitle: "\u64CD\u4F5C",
+    noExportFields: "\u6CA1\u6709\u52FE\u9009\u7EDF\u8BA1\u9879\uFF0C\u53EF\u5728\u300C\u8BBE\u7F6E\u300D\u91CC\u52FE\u9009",
+    formattingStateLabel: "\u4FDD\u5B58\u65F6\u683C\u5F0F\u5316\u53D8\u66F4",
+    formattingIncluded: "\u8BA1\u5165",
+    formattingExcluded: "\u5DF2\u6392\u9664",
+    configSaved: "\u8BBE\u7F6E\u5DF2\u4FDD\u5B58",
+    configRejected: "\u8BBE\u7F6E\u503C\u65E0\u6548\uFF0C\u672A\u5199\u5165",
+    settingsLabels: {
+      [CFG_KEY.ACTIVE_THRESHOLD]: "\u6D3B\u8DC3\u65F6\u957F\uFF08\u79D2\uFF09",
+      activeThresholdHint: "\u505C\u987F\u8D85\u8FC7\u8FD9\u4E2A\u79D2\u6570\u5C31\u4E0D\u8BA1\u5165\u603B\u7528\u65F6\uFF1B\u8BBE\u4E3A 0 \u8868\u793A\u505C\u987F\u4E5F\u8BA1\u65F6\u3002\u8303\u56F4 0\u201360\uFF0C\u6B65\u957F 0.1",
+      [CFG_KEY.STOP_ON]: "\u505C\u6B62\u6761\u4EF6",
+      stopOnOnSave: "\u4FDD\u5B58\u65F6\u505C\u6B62\uFF08Ctrl+S\uFF09",
+      stopOnManual: "\u4EC5\u624B\u52A8\u505C\u6B62",
+      [CFG_KEY.EXCLUDE_SAVE_WINDOW]: "\u4E0D\u628A\u4FDD\u5B58\u65F6\u7684\u81EA\u52A8\u683C\u5F0F\u5316\u7B97\u4F5C\u6253\u5B57",
+      excludeSaveWindowHint: "\u53D6\u6D88\u52FE\u9009\u540E\uFF0C\u4FDD\u5B58\u65F6\u7684\u81EA\u52A8\u683C\u5F0F\u5316\u6539\u52A8\u4E5F\u4F1A\u8BA1\u5165\u3002\u82E5\u505C\u6B62\u6761\u4EF6\u4E3A\u300C\u4FDD\u5B58\u65F6\u505C\u6B62\u300D\uFF0C\u4FDD\u5B58\u65F6\u5DF2\u5148\u5B9A\u683C\uFF0C\u8FD9\u4E9B\u6539\u52A8\u4ECD\u4E0D\u8BA1\u5165\uFF0C\u9700\u6539\u4E3A\u300C\u4EC5\u624B\u52A8\u505C\u6B62\u300D\u3002",
+      [CFG_KEY.UNIT_STYLE]: "\u5355\u4F4D\u6837\u5F0F",
+      unitToken: "token/s \u4E0E token",
+      unitTok: "tok/s \u4E0E tok",
+      [CFG_KEY.EXPORT_FIELDS]: "\u663E\u793A\u54EA\u4E9B\u7EDF\u8BA1\u9879",
+      exportFieldsHint: "\u52FE\u9009\u7684\u9879\u4F1A\u663E\u793A\u5728\u9762\u677F\u548C\u5BFC\u51FA\u56FE\u7247\u4E2D\u3002",
+      [CFG_KEY.LANGUAGE]: "\u754C\u9762\u8BED\u8A00",
+      languageHint: "\u81EA\u52A8\uFF1A\u4F9D\u636E\u7CFB\u7EDF\u8BED\u8A00\u9009\u62E9\u4E2D\u6587\u6216\u82F1\u6587\uFF1B\u5176\u4ED6\u8BED\u8A00\u6216\u65E0\u6CD5\u5224\u65AD\u65F6\u4F7F\u7528\u82F1\u6587\u3002",
+      languageAuto: "\u81EA\u52A8\uFF08\u8DDF\u968F\u7CFB\u7EDF\u8BED\u8A00\uFF09",
+      languageEn: "English",
+      languageZh: "\u7B80\u4F53\u4E2D\u6587"
+    },
+    commandButtons: [
+      { command: CMD.START, label: "\u5F00\u59CB\u7EDF\u8BA1" },
+      { command: CMD.STOP, label: "\u505C\u6B62\u5E76\u5B9A\u683C" },
+      { command: CMD.RESET, label: "\u91CD\u7F6E\u4F1A\u8BDD" },
+      { command: CMD.EXPORT, label: "\u5BFC\u51FA PNG" },
+      { command: CMD.TOGGLE_FREEZE, label: "\u624B\u52A8\u5B9A\u683C / \u6062\u590D" }
+    ],
+    exportFieldLabels: {
+      [FIELD.PEAK_SPEED]: "\u6700\u9AD8\u6253\u5B57\u901F\u5EA6",
+      [FIELD.MIN_SPEED]: "\u6700\u4F4E\u6253\u5B57\u901F\u5EA6",
+      [FIELD.AVG_TOKEN_PER_SEC]: "\u5E73\u5747\u901F\u5EA6",
+      [FIELD.TOTAL_DURATION]: "\u603B\u7528\u65F6",
+      [FIELD.TOTAL_TOKENS]: `\u603B ${TERM_TOKEN} \u6570`,
+      [FIELD.ACTIVE_THRESHOLD_HISTORY]: "\u5F53\u524D\u6D3B\u8DC3\u9608\u503C",
+      [FIELD.FREEZE_COUNT]: "\u624B\u52A8\u5B9A\u683C\u6B21\u6570",
+      [FIELD.FREEZE_DURATION]: "\u5B9A\u683C\u603B\u65F6\u957F",
+      [FIELD.FORMATTING_INCLUDED]: "\u4FDD\u5B58\u65F6\u683C\u5F0F\u5316\u53D8\u66F4"
+    },
+    exportErrorRetry: (msg) => `\u5BFC\u51FA\u5931\u8D25\uFF1A${msg}\uFF08\u53EF\u91CD\u8BD5\uFF0C\u4F1A\u8BDD\u6570\u636E\u672A\u53D7\u5F71\u54CD\uFF09`,
+    exportSuccess: (fileName) => `\u4F1A\u8BDD\u62A5\u544A\u5DF2\u5BFC\u51FA\uFF1A${fileName}`,
+    exportReportFailure: (msg) => `\u5BFC\u51FA\u4F1A\u8BDD\u62A5\u544A\u5931\u8D25\uFF1A${msg}\uFF08\u4F1A\u8BDD\u6570\u636E\u672A\u53D7\u5F71\u54CD\uFF09`,
+    reportSessionRange: (start, end) => `\u4F1A\u8BDD\u65F6\u95F4 ${start} \u2014 ${end}`,
+    reportFooter: (avgLabel) => `\u6700\u9AD8 / \u6700\u4F4E\u53D6\u81EA 60s \u6EDA\u52A8\u5E73\u5747\u5E8F\u5217\uFF1B${avgLabel} = \u603B ${TERM_TOKEN} \u6570 / \u603B\u7528\u65F6\u3002`
+  };
+  var CATALOGS = {
+    [LOCALE.EN]: EN,
+    [LOCALE.ZH_CN]: ZH_CN
+  };
+  var currentLocale = LOCALE.EN;
+  function setLocale(locale) {
+    currentLocale = locale === LOCALE.ZH_CN ? LOCALE.ZH_CN : LOCALE.EN;
+  }
+  function L() {
+    return CATALOGS[currentLocale];
+  }
   function formatThreshold(value) {
-    return value === 0 ? "\u5173\u95ED" : `${value.toFixed(1)}s`;
+    return value === 0 ? L().thresholdOff : `${value.toFixed(1)}s`;
   }
   function reportSessionRange(start, end) {
-    return `\u4F1A\u8BDD\u65F6\u95F4 ${start} \u2014 ${end}`;
+    return L().reportSessionRange(start, end);
   }
   function reportFooter(avgLabel) {
-    return `\u6700\u9AD8 / \u6700\u4F4E\u53D6\u81EA 60s \u6EDA\u52A8\u5E73\u5747\u5E8F\u5217\uFF1B${avgLabel} = \u603B ${TERM_TOKEN} \u6570 / \u603B\u7528\u65F6\u3002`;
+    return L().reportFooter(avgLabel);
   }
-  var STATE_LABEL = {
-    [STATE.RUNNING]: "\u8FD0\u884C\u4E2D",
-    [STATE.FROZEN]: "\u624B\u52A8\u5B9A\u683C",
-    [STATE.STOPPED]: "\u5DF2\u5B9A\u683C"
-  };
   function cardLabels(style) {
+    const t = L();
     return {
-      peak: "\u6700\u9AD8\u6253\u5B57\u901F\u5EA6",
-      min: `\u6700\u4F4E\u6253\u5B57\u901F\u5EA6\uFF080 ${speedUnit(style)} \u4EE5\u4E0A\uFF09`,
-      avg: `\u5E73\u5747 ${speedUnit(style)}`,
-      duration: "\u603B\u7528\u65F6",
-      totalTokens: `\u603B ${TERM_TOKEN} \u6570`,
-      threshold: "\u5F53\u524D\u6D3B\u8DC3\u9608\u503C",
-      thresholdHistory: "\u6D3B\u8DC3\u9608\u503C\u53D8\u66F4\u53F2",
-      sessionRange: "\u4F1A\u8BDD\u65F6\u95F4"
+      peak: t.cardPeak,
+      min: t.cardMinLabel(speedUnit(style)),
+      avg: t.cardAvgLabel(speedUnit(style)),
+      duration: t.cardDuration,
+      totalTokens: t.cardTotalTokens,
+      threshold: t.cardThreshold,
+      thresholdHistory: t.cardThresholdHistory,
+      sessionRange: t.cardSessionRange
     };
   }
   function legendLabels(style) {
+    const t = L();
     return {
-      cumulative: `\u7D2F\u8BA1 ${TERM_TOKEN}`,
-      rolling: "60s \u5E73\u5747",
+      cumulative: t.legendCumulative,
+      rolling: t.legendRolling,
       yAxis: countUnit(style),
-      xAxis: "\u6709\u6548\u65F6\u95F4 / s",
-      freeze: "\u624B\u52A8\u5B9A\u683C\u6BB5",
-      thresholdMark: "\u9608\u503C\u53D8\u66F4"
+      xAxis: t.legendXAxis,
+      freeze: t.legendFreeze,
+      thresholdMark: t.legendThresholdMark
     };
   }
   function hoverText(style, tActive, tokens, slope) {
+    const t = L();
     return [
       `T=${tActive.toFixed(1)} s`,
-      `\u7D2F\u8BA1 ${formatCount(tokens)} ${countUnit(style)}`,
-      `\u6B64\u523B\u901F\u5EA6 ${slope >= 0 ? "+" : ""}${slope.toFixed(2)} ${speedUnit(style)}`
+      `${t.hoverCumulative} ${formatCount(tokens)} ${countUnit(style)}`,
+      `${t.hoverSpeed} ${slope >= 0 ? "+" : ""}${slope.toFixed(2)} ${speedUnit(style)}`
     ].join("\n");
   }
   function cardValues(s) {
     return {
-      peak: s.peak === null ? DASH : `${formatSpeed(s.peak)} ${speedUnit(s.unitStyle)}`,
-      min: s.min === null ? DASH : `${formatSpeed(s.min)} ${speedUnit(s.unitStyle)}`,
+      peak: s.peak === null ? L().dash : `${formatSpeed(s.peak)} ${speedUnit(s.unitStyle)}`,
+      min: s.min === null ? L().dash : `${formatSpeed(s.min)} ${speedUnit(s.unitStyle)}`,
       avg: `${formatSpeed(s.avgSpeed)} ${speedUnit(s.unitStyle)}`,
       duration: formatDuration(s.totalEffectiveSec),
       totalTokens: `${formatCount(s.tokens)} ${countUnit(s.unitStyle)}`,
@@ -154,54 +368,31 @@
     };
   }
   function thresholdHistoryLine(change) {
-    return `T=${change.tActive.toFixed(1)} s\uFF08${change.tWall}\uFF09\u2192 ${formatThreshold(change.value)}`;
+    return `T=${change.tActive.toFixed(1)} s${L().historyWall(change.tWall)} \u2192 ${formatThreshold(change.value)}`;
   }
-  var SETTINGS_TITLE = "\u8BBE\u7F6E";
-  var SETTINGS_HINT = "\u6539\u52A8\u7ACB\u5373\u751F\u6548\uFF0C\u5DF2\u8BB0\u5F55\u7684\u6570\u636E\u4E0D\u53D8\u3002";
-  var COMMANDS_TITLE = "\u64CD\u4F5C";
-  var NO_EXPORT_FIELDS = "\u6CA1\u6709\u52FE\u9009\u7EDF\u8BA1\u9879\uFF0C\u53EF\u5728\u300C\u8BBE\u7F6E\u300D\u91CC\u52FE\u9009";
-  var FORMATTING_STATE_LABEL = "\u4FDD\u5B58\u65F6\u683C\u5F0F\u5316\u53D8\u66F4";
+  function commandButtons() {
+    return L().commandButtons;
+  }
+  function exportFieldLabels() {
+    return L().exportFieldLabels;
+  }
   function formattingStateLabel(excludeSaveWindow) {
-    return excludeSaveWindow === false ? "\u8BA1\u5165" : "\u5DF2\u6392\u9664";
+    const t = L();
+    return excludeSaveWindow === false ? t.formattingIncluded : t.formattingExcluded;
   }
-  var CONFIG_SAVED = "\u8BBE\u7F6E\u5DF2\u4FDD\u5B58";
-  var CONFIG_REJECTED = "\u8BBE\u7F6E\u503C\u65E0\u6548\uFF0C\u672A\u5199\u5165";
-  var settingsLabels = {
-    [CFG_KEY.ACTIVE_THRESHOLD]: "\u6D3B\u8DC3\u65F6\u957F\uFF08\u79D2\uFF09",
-    activeThresholdHint: "\u505C\u987F\u8D85\u8FC7\u8FD9\u4E2A\u79D2\u6570\u5C31\u4E0D\u8BA1\u5165\u603B\u7528\u65F6\uFF1B\u8BBE\u4E3A 0 \u8868\u793A\u505C\u987F\u4E5F\u8BA1\u65F6\u3002\u8303\u56F4 0\u201360\uFF0C\u6B65\u957F 0.1",
-    [CFG_KEY.STOP_ON]: "\u505C\u6B62\u6761\u4EF6",
-    stopOnOnSave: "\u4FDD\u5B58\u65F6\u505C\u6B62\uFF08Ctrl+S\uFF09",
-    stopOnManual: "\u4EC5\u624B\u52A8\u505C\u6B62",
-    [CFG_KEY.EXCLUDE_SAVE_WINDOW]: "\u4E0D\u628A\u4FDD\u5B58\u65F6\u7684\u81EA\u52A8\u683C\u5F0F\u5316\u7B97\u4F5C\u6253\u5B57",
-    excludeSaveWindowHint: "\u53D6\u6D88\u52FE\u9009\u540E\uFF0C\u4FDD\u5B58\u65F6\u7684\u81EA\u52A8\u683C\u5F0F\u5316\u6539\u52A8\u4E5F\u4F1A\u8BA1\u5165\u3002\u82E5\u505C\u6B62\u6761\u4EF6\u4E3A\u300C\u4FDD\u5B58\u65F6\u505C\u6B62\u300D\uFF0C\u4FDD\u5B58\u65F6\u5DF2\u5148\u5B9A\u683C\uFF0C\u8FD9\u4E9B\u6539\u52A8\u4ECD\u4E0D\u8BA1\u5165\uFF0C\u9700\u6539\u4E3A\u300C\u4EC5\u624B\u52A8\u505C\u6B62\u300D\u3002",
-    [CFG_KEY.UNIT_STYLE]: "\u5355\u4F4D\u6837\u5F0F",
-    unitToken: "token/s \u4E0E token",
-    unitTok: "tok/s \u4E0E tok",
-    [CFG_KEY.EXPORT_FIELDS]: "\u663E\u793A\u54EA\u4E9B\u7EDF\u8BA1\u9879",
-    exportFieldsHint: "\u52FE\u9009\u7684\u9879\u4F1A\u663E\u793A\u5728\u9762\u677F\u548C\u5BFC\u51FA\u56FE\u7247\u4E2D\u3002"
-  };
-  var commandButtons = [
-    { command: CMD.START, label: "\u5F00\u59CB\u7EDF\u8BA1" },
-    { command: CMD.STOP, label: "\u505C\u6B62\u5E76\u5B9A\u683C" },
-    { command: CMD.RESET, label: "\u91CD\u7F6E\u4F1A\u8BDD" },
-    { command: CMD.EXPORT, label: "\u5BFC\u51FA PNG" },
-    { command: CMD.TOGGLE_FREEZE, label: "\u624B\u52A8\u5B9A\u683C / \u6062\u590D" }
-  ];
-  var exportFieldLabels = {
-    [FIELD.PEAK_SPEED]: "\u6700\u9AD8\u6253\u5B57\u901F\u5EA6",
-    [FIELD.MIN_SPEED]: "\u6700\u4F4E\u6253\u5B57\u901F\u5EA6",
-    [FIELD.AVG_TOKEN_PER_SEC]: "\u5E73\u5747\u901F\u5EA6",
-    [FIELD.TOTAL_DURATION]: "\u603B\u7528\u65F6",
-    [FIELD.TOTAL_TOKENS]: "\u603B token \u6570",
-    [FIELD.ACTIVE_THRESHOLD_HISTORY]: "\u5F53\u524D\u6D3B\u8DC3\u9608\u503C",
-    [FIELD.FREEZE_COUNT]: "\u624B\u52A8\u5B9A\u683C\u6B21\u6570",
-    [FIELD.FREEZE_DURATION]: "\u5B9A\u683C\u603B\u65F6\u957F",
-    [FIELD.FORMATTING_INCLUDED]: "\u4FDD\u5B58\u65F6\u683C\u5F0F\u5316\u53D8\u66F4"
-  };
+  function languageOptions() {
+    const labels = L().settingsLabels;
+    return [
+      { value: LANGUAGE.AUTO, label: labels.languageAuto },
+      { value: LANGUAGE.EN, label: labels.languageEn },
+      { value: LANGUAGE.ZH_CN, label: labels.languageZh }
+    ];
+  }
 
   // src/webview/panelMain.ts
   var vscode = acquireVsCodeApi();
   var els = {
+    panelTitle: document.getElementById("panel-title"),
     state: document.getElementById("state"),
     sub: document.getElementById("sub"),
     err: document.getElementById("err"),
@@ -268,19 +459,19 @@
       [FIELD.TOTAL_DURATION]: { k: labels.duration, v: values.duration },
       [FIELD.TOTAL_TOKENS]: { k: labels.totalTokens, v: values.totalTokens },
       [FIELD.ACTIVE_THRESHOLD_HISTORY]: { k: labels.threshold, v: values.threshold },
-      [FIELD.FREEZE_COUNT]: { k: CARD_FREEZE_COUNT, v: String(s.freezeSegments.length) },
-      [FIELD.FREEZE_DURATION]: { k: CARD_FREEZE_DURATION, v: formatDuration(freezeWallDuration(s)) },
+      [FIELD.FREEZE_COUNT]: { k: L().cardFreezeCount, v: String(s.freezeSegments.length) },
+      [FIELD.FREEZE_DURATION]: { k: L().cardFreezeDuration, v: formatDuration(freezeWallDuration(s)) },
       // 只记录导出那一刻的开关状态，不统计次数 / token、不影响时间轴与曲线
-      [FIELD.FORMATTING_INCLUDED]: { k: FORMATTING_STATE_LABEL, v: formattingStateLabel(config?.excludeSaveWindow) }
+      [FIELD.FORMATTING_INCLUDED]: { k: L().formattingStateLabel, v: formattingStateLabel(config?.excludeSaveWindow) }
     };
   }
   function renderCards(s) {
     const map = cardCatalog(s);
     const cards = fields.filter((f) => map[f]).map((f) => `<div class="card"><div class="k">${esc(map[f].k)}</div><div class="v">${esc(map[f].v)}</div></div>`);
-    els.cards.innerHTML = cards.length > 0 ? cards.join("") : `<div class="card"><div class="k">${esc(NO_EXPORT_FIELDS)}</div></div>`;
+    els.cards.innerHTML = cards.length > 0 ? cards.join("") : `<div class="card"><div class="k">${esc(L().noExportFields)}</div></div>`;
   }
   function renderMeta(s) {
-    els.state.textContent = STATE_LABEL[s.state];
+    els.state.textContent = L().stateLabel[s.state];
     const labels = cardLabels(s.unitStyle);
     const legend = legendLabels(s.unitStyle);
     const p = palette();
@@ -289,13 +480,13 @@
     updateSessionRange();
     if (!s.tokenizerReady) {
       els.err.style.display = "block";
-      els.err.textContent = TOKENIZER_UNAVAILABLE + (s.error ? `\uFF1A${s.error}` : "");
+      els.err.textContent = L().tokenizerUnavailable + (s.error ? `${L().reasonSeparator}${s.error}` : "");
     } else {
       els.err.style.display = "none";
     }
     if (s.slowMode) {
       els.notice.style.display = "block";
-      els.notice.textContent = SLOW_MODE_HINT;
+      els.notice.textContent = L().slowModeHint;
     } else {
       els.notice.style.display = "none";
     }
@@ -316,53 +507,62 @@
     }, 2500);
   }
   function buildSettingsUi() {
-    const L = settingsLabels;
-    els.settingsTitle.textContent = SETTINGS_TITLE;
-    els.settingsHint.textContent = SETTINGS_HINT;
-    els.commandsTitle.textContent = COMMANDS_TITLE;
+    const W = L().settingsLabels;
+    els.settingsTitle.textContent = L().settingsTitle;
+    els.settingsHint.textContent = L().settingsHint;
+    els.commandsTitle.textContent = L().commandsTitle;
     els.settingsForm.innerHTML = `
     <div class="field">
-      <label for="cfg-${CFG_KEY.ACTIVE_THRESHOLD}">${esc(L[CFG_KEY.ACTIVE_THRESHOLD])}</label>
+      <label for="cfg-${CFG_KEY.ACTIVE_THRESHOLD}">${esc(W[CFG_KEY.ACTIVE_THRESHOLD])}</label>
       <div>
         <input id="cfg-${CFG_KEY.ACTIVE_THRESHOLD}" data-key="${CFG_KEY.ACTIVE_THRESHOLD}" type="number" min="0" max="60" step="0.1" />
-        <div class="hintline">${esc(L.activeThresholdHint)}</div>
+        <div class="hintline">${esc(W.activeThresholdHint)}</div>
       </div>
     </div>
     <div class="field">
-      <label for="cfg-${CFG_KEY.STOP_ON}">${esc(L[CFG_KEY.STOP_ON])}</label>
+      <label for="cfg-${CFG_KEY.STOP_ON}">${esc(W[CFG_KEY.STOP_ON])}</label>
       <div>
         <select id="cfg-${CFG_KEY.STOP_ON}" data-key="${CFG_KEY.STOP_ON}">
-          <option value="onSave">${esc(L.stopOnOnSave)}</option>
-          <option value="manual">${esc(L.stopOnManual)}</option>
+          <option value="onSave">${esc(W.stopOnOnSave)}</option>
+          <option value="manual">${esc(W.stopOnManual)}</option>
         </select>
       </div>
     </div>
     <div class="field">
-      <label for="cfg-${CFG_KEY.EXCLUDE_SAVE_WINDOW}">${esc(L[CFG_KEY.EXCLUDE_SAVE_WINDOW])}</label>
+      <label for="cfg-${CFG_KEY.EXCLUDE_SAVE_WINDOW}">${esc(W[CFG_KEY.EXCLUDE_SAVE_WINDOW])}</label>
       <div>
-        <label class="checkline"><input id="cfg-${CFG_KEY.EXCLUDE_SAVE_WINDOW}" data-key="${CFG_KEY.EXCLUDE_SAVE_WINDOW}" type="checkbox" />${esc(L[CFG_KEY.EXCLUDE_SAVE_WINDOW])}</label>
-        <div class="hintline">${esc(L.excludeSaveWindowHint)}</div>
+        <label class="checkline"><input id="cfg-${CFG_KEY.EXCLUDE_SAVE_WINDOW}" data-key="${CFG_KEY.EXCLUDE_SAVE_WINDOW}" type="checkbox" />${esc(W[CFG_KEY.EXCLUDE_SAVE_WINDOW])}</label>
+        <div class="hintline">${esc(W.excludeSaveWindowHint)}</div>
       </div>
     </div>
     <div class="field">
-      <label for="cfg-${CFG_KEY.UNIT_STYLE}">${esc(L[CFG_KEY.UNIT_STYLE])}</label>
+      <label for="cfg-${CFG_KEY.UNIT_STYLE}">${esc(W[CFG_KEY.UNIT_STYLE])}</label>
       <div>
         <select id="cfg-${CFG_KEY.UNIT_STYLE}" data-key="${CFG_KEY.UNIT_STYLE}">
-          <option value="token">${esc(L.unitToken)}</option>
-          <option value="tok">${esc(L.unitTok)}</option>
+          <option value="token">${esc(W.unitToken)}</option>
+          <option value="tok">${esc(W.unitTok)}</option>
         </select>
       </div>
     </div>
     <div class="field">
-      <label>${esc(L[CFG_KEY.EXPORT_FIELDS])}</label>
+      <label for="cfg-${CFG_KEY.LANGUAGE}">${esc(W[CFG_KEY.LANGUAGE])}</label>
+      <div>
+        <select id="cfg-${CFG_KEY.LANGUAGE}" data-key="${CFG_KEY.LANGUAGE}">
+          ${languageOptions().map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}
+        </select>
+        <div class="hintline">${esc(W.languageHint)}</div>
+      </div>
+    </div>
+    <div class="field">
+      <label>${esc(W[CFG_KEY.EXPORT_FIELDS])}</label>
       <div>
         <div class="checkgrid">${EXPORT_FIELD_OPTIONS.map(
-      (f) => `<label class="checkline"><input type="checkbox" data-field="${esc(f)}" />${esc(exportFieldLabels[f] ?? f)}</label>`
+      (f) => `<label class="checkline"><input type="checkbox" data-field="${esc(f)}" />${esc(exportFieldLabels()[f] ?? f)}</label>`
     ).join("")}</div>
-        <div class="hintline">${esc(L.exportFieldsHint)}</div>
+        <div class="hintline">${esc(W.exportFieldsHint)}</div>
       </div>
     </div>`;
-    els.commandButtons.innerHTML = commandButtons.map((b) => `<button type="button" data-command="${esc(b.command)}">${esc(b.label)}</button>`).join("");
+    els.commandButtons.innerHTML = commandButtons().map((b) => `<button type="button" data-command="${esc(b.command)}">${esc(b.label)}</button>`).join("");
     els.settingsForm.querySelectorAll("[data-key]").forEach((el) => {
       el.addEventListener("change", () => {
         const key = el.dataset.key;
@@ -401,6 +601,8 @@
         el.checked = c.excludeSaveWindow;
       } else if (key === CFG_KEY.UNIT_STYLE && el instanceof HTMLSelectElement) {
         el.value = c.unitStyle;
+      } else if (key === CFG_KEY.LANGUAGE && el instanceof HTMLSelectElement) {
+        el.value = c.language;
       }
     });
     els.settingsForm.querySelectorAll("input[data-field]").forEach((box) => {
@@ -408,7 +610,20 @@
       box.checked = c.exportFields.includes(box.dataset.field ?? "");
     });
   }
-  buildSettingsUi();
+  var webviewLocale = null;
+  function applyLocale(next) {
+    const locale = next === LOCALE.ZH_CN ? LOCALE.ZH_CN : LOCALE.EN;
+    setLocale(locale);
+    webviewLocale = locale;
+    document.documentElement.lang = L().localeTag;
+    document.title = L().panelTitle;
+    els.panelTitle.textContent = L().panelTitle;
+    els.sub.textContent = L().panelSubtitle;
+    els.tip.textContent = "";
+    els.tip.style.display = "none";
+    els.settingsMsg.textContent = "";
+    buildSettingsUi();
+  }
   function plotGeometry(rect, withLegendBox = false) {
     const padL = 58;
     const padR = 54;
@@ -473,8 +688,8 @@
     if (withLegendBox) {
       const legend2 = legendLabels(s.unitStyle);
       const items = [
-        { color: p.accent, text: `${legend2.cumulative}${LEGEND_LEFT_AXIS}` },
-        { color: p.warn, text: `${legend2.rolling}${LEGEND_RIGHT_AXIS}` },
+        { color: p.accent, text: L().legendLeftAxis(legend2.cumulative) },
+        { color: p.warn, text: L().legendRightAxis(legend2.rolling) },
         { color: p.muted, text: legend2.thresholdMark }
       ];
       ctx.font = "13px sans-serif";
@@ -527,7 +742,7 @@
     if (pts.length === 0) {
       ctx.fillStyle = p.muted;
       ctx.textAlign = "center";
-      ctx.fillText(WAITING_FOR_INPUT, plot.x + plot.w / 2, plot.y + plot.h / 2);
+      ctx.fillText(L().waitingForInput, plot.x + plot.w / 2, plot.y + plot.h / 2);
       ctx.restore();
       return;
     }
@@ -589,7 +804,7 @@
   }
   function renderExportPng() {
     const s = snapshot;
-    if (!s) throw new Error(EXPORT_NO_DATA);
+    if (!s) throw new Error(L().exportNoData);
     const W = 1400;
     const DPR = 2;
     const labels = cardLabels(s.unitStyle);
@@ -608,7 +823,7 @@
     canvas.width = W * DPR;
     canvas.height = H * DPR;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error(EXPORT_CANVAS_UNAVAILABLE);
+    if (!ctx) throw new Error(L().exportCanvasUnavailable);
     ctx.scale(DPR, DPR);
     const p = palette();
     ctx.fillStyle = p.bg;
@@ -616,7 +831,7 @@
     ctx.fillStyle = p.fg;
     ctx.font = "bold 28px sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(REPORT_TITLE, 48, 56);
+    ctx.fillText(L().reportTitle, 48, 56);
     ctx.font = "15px sans-serif";
     ctx.fillStyle = p.muted;
     const endWall = s.finishedAtWall ? wallClock(s.finishedAtWall) : wallClock(Date.now());
@@ -626,7 +841,7 @@
       ctx.fillStyle = p.muted;
       ctx.font = "14px sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(NO_EXPORT_FIELDS, 48, top + 24);
+      ctx.fillText(L().noExportFields, 48, top + 24);
     }
     cards.forEach((c, i) => {
       const col = i % cols;
@@ -774,8 +989,9 @@
     const msg = event.data;
     if (msg.type === MSG.UPDATE) {
       snapshot = msg.snapshot;
+      if (msg.config.locale !== webviewLocale) applyLocale(msg.config.locale);
       const key = JSON.stringify(msg.config);
-      if (config !== null && key !== lastConfigKey) showSettingsMsg(CONFIG_SAVED);
+      if (config !== null && key !== lastConfigKey) showSettingsMsg(L().configSaved);
       lastConfigKey = key;
       config = msg.config;
       fields = msg.config.exportFields;
@@ -785,7 +1001,7 @@
       renderMeta(snapshot);
       redraw();
     } else if (msg.type === MSG.CONFIG_REJECTED) {
-      showSettingsMsg(CONFIG_REJECTED, true);
+      showSettingsMsg(L().configRejected, true);
     } else if (msg.type === MSG.REQUEST_EXPORT) {
       try {
         const dataUrl = renderExportPng();
